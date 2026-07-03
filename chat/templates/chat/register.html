@@ -1,0 +1,447 @@
+{% extends 'chat/base.html' %}
+{% load static %}
+
+{% block title %}Register - Meetly{% endblock %}
+
+{% block extra_css %}
+<!-- Google Fonts for better typography -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+    /* Reset and general styles */
+    body, html {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background-color: #C0A9CF !important; /* Muted light purple from screenshot */
+        font-family: 'Poppins', sans-serif;
+    }
+
+    /* Override base.css pseudo elements */
+    .login-page-body::before {
+        display: none !important;
+    }
+
+    .login-page-body {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+
+    /* The main large white card */
+    .main-card {
+        background: #FDFDFD;
+        border-radius: 40px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.1);
+        width: 100%;
+        max-width: 1000px;
+        height: 700px; /* Taller for register */
+        display: flex;
+        overflow: hidden;
+        position: relative;
+        border: 8px solid #F4F4F4; /* Inner slight border effect */
+    }
+
+    /* Left Side: Title and Illustration */
+    .left-side {
+        flex: 1.2;
+        padding: 80px 40px 40px 40px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        text-align: center;
+        background: #FDFDFD;
+    }
+
+    .main-title {
+        color: #6C5CE7; /* Bright purple */
+        font-size: 32px;
+        font-weight: 700;
+        margin: 0 0 5px 0;
+        letter-spacing: 0.5px;
+    }
+
+    .sub-title {
+        color: #A0A0A0;
+        font-size: 16px;
+        font-weight: 400;
+        margin: 0 0 30px 0;
+    }
+
+    .illustration-container {
+        width: 100%;
+        max-width: 320px;
+        margin-top: 20px;
+    }
+
+    .illustration-container img {
+        width: 100%;
+        height: auto;
+        object-fit: contain;
+    }
+
+    /* Right Side: Form Container */
+    .right-side {
+        flex: 1;
+        background: #FDFDFD;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 40px;
+    }
+
+    /* The inner form card */
+    .form-card {
+        background: #FFFFFF;
+        border-radius: 24px;
+        box-shadow: 0 15px 40px rgba(0, 0, 0, 0.04), 0 5px 10px rgba(0,0,0,0.02);
+        padding: 40px 35px;
+        width: 100%;
+        max-width: 400px;
+        height: 100%;
+        text-align: center;
+        border: 1px solid #FAFAFA;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .form-card h2 {
+        color: #333333;
+        font-size: 22px;
+        font-weight: 600;
+        margin: 0 0 5px 0;
+    }
+
+    .form-card p {
+        color: #B3B3B3;
+        font-size: 13px;
+        margin: 0 0 20px 0;
+        font-weight: 400;
+    }
+    
+    .scrollable-form {
+        flex: 1;
+        overflow-y: auto;
+        padding-right: 10px;
+        text-align: left;
+    }
+    
+    .scrollable-form::-webkit-scrollbar {
+        width: 6px;
+    }
+    .scrollable-form::-webkit-scrollbar-track {
+        background: #f1f1f1; 
+        border-radius: 10px;
+    }
+    .scrollable-form::-webkit-scrollbar-thumb {
+        background: #C0C0C0; 
+        border-radius: 10px;
+    }
+    .scrollable-form::-webkit-scrollbar-thumb:hover {
+        background: #A0A0A0; 
+    }
+
+    .form-group {
+        margin-bottom: 15px;
+    }
+
+    .form-group input {
+        width: 100%;
+        padding: 12px 18px;
+        border: 1.5px solid #F0F0F0;
+        border-radius: 12px;
+        font-size: 13px;
+        color: #333;
+        transition: all 0.3s ease;
+        box-sizing: border-box;
+        font-family: 'Poppins', sans-serif;
+        background: #FAFAFA;
+    }
+
+    .form-group input:focus {
+        outline: none;
+        border-color: #6C5CE7;
+        background: #FFFFFF;
+        box-shadow: 0 0 0 4px rgba(108, 92, 231, 0.1);
+    }
+
+    .form-group input::placeholder {
+        color: #C0C0C0;
+        font-weight: 400;
+    }
+    
+    .form-group input[type="file"] {
+        padding: 9px 18px;
+    }
+    
+    .form-group small {
+        color: #A0A0A0;
+        font-size: 11px;
+        margin-top: 5px;
+        display: block;
+        padding-left: 5px;
+    }
+
+    .btn-login {
+        background-color: #6C5CE7;
+        color: white;
+        border: none;
+        border-radius: 25px;
+        padding: 14px;
+        width: 100%;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-family: 'Poppins', sans-serif;
+        box-shadow: 0 10px 20px rgba(108, 92, 231, 0.2);
+        margin-top: 15px;
+    }
+
+    .btn-login:hover {
+        background-color: #5A4BCF;
+        transform: translateY(-2px);
+        box-shadow: 0 12px 25px rgba(108, 92, 231, 0.3);
+    }
+
+    .btn-login:active {
+        transform: translateY(0);
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .main-card {
+            flex-direction: column;
+            height: auto;
+            border-width: 4px;
+        }
+        .left-side {
+            padding: 40px 20px 20px 20px;
+        }
+        .right-side {
+            padding: 20px 20px 40px 20px;
+        }
+        .form-card {
+            padding: 30px 25px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="login-page-body">
+    <div class="main-card">
+        <!-- Left Side: Illustration and Titles -->
+        <div class="left-side">
+            <h1 class="main-title">Meetly</h1>
+            <p class="sub-title">Join our community</p>
+            <div class="illustration-container">
+                <!-- Using the same illustration for simplicity -->
+                <img src="{% static 'images/login-illustration.png' %}" alt="Register Illustration">
+            </div>
+        </div>
+
+        <!-- Right Side: Form Container -->
+        <div class="right-side">
+            <div class="form-card">
+                <h2>Create Account</h2>
+                <p>Register to get started</p>
+
+                {% if messages %}
+                <div id="loginFlashMessages" style="display:none;">
+                    {% for message in messages %}
+                    <div class="msg"
+                        data-level="{% if message.tags == 'error' %}error{% else %}{{ message.tags }}{% endif %}"
+                        data-text="{{ message|escape }}"></div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <form method="post" enctype="multipart/form-data" style="display: flex; flex-direction: column; height: 100%;">
+                    {% csrf_token %}
+                    
+                    <div class="scrollable-form">
+                        <div class="form-group">
+                            <input type="text" id="username" name="username" placeholder="Username" required>
+                        </div>
+                        
+                        <div class="form-group" style="display: flex; gap: 10px;">
+                            <input type="text" id="first_name" name="first_name" placeholder="First Name">
+                            <input type="text" id="last_name" name="last_name" placeholder="Last Name">
+                        </div>
+
+                        <div class="form-group">
+                            <input type="email" id="email" name="email" placeholder="Email Address">
+                        </div>
+
+                        <div class="form-group" style="display: flex; gap: 10px;">
+                            <input type="text" id="room_number" name="room_number" placeholder="Room/Name">
+                            <input type="text" id="department" name="department" placeholder="Department">
+                        </div>
+
+                        <div class="form-group" style="display: flex; gap: 10px;">
+                            <input type="text" id="emp_id" name="emp_id" placeholder="Employee ID">
+                            <input type="text" id="mobile_number" name="mobile_number" placeholder="Mobile">
+                        </div>
+
+                        <div class="form-group">
+                            <small style="margin-top: 0; margin-bottom: 5px;">Profile Picture</small>
+                            <input type="file" id="avatar" name="avatar" accept="image/*">
+                        </div>
+
+                        <div class="form-group">
+                            <input type="password" id="password" name="password" placeholder="Password" required>
+                        </div>
+
+                        <div class="form-group">
+                            <input type="password" id="password_confirm" name="password_confirm" placeholder="Confirm Password" required>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-login" id="registerBtn">REGISTER</button>
+                    
+                    <div style="text-align: center; margin-top: 15px; font-size: 13px; color: #A0A0A0; font-weight: 500;">
+                        Already have an account? <a href="{% url 'login' %}" style="color: #6C5CE7; text-decoration: none; font-weight: 600;">Login here</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast styles and container -->
+<style>
+    /* Toasts CSS (Same as Login) */
+    .dw-toast-container { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 10px; z-index: 9999; pointer-events: none; }
+    .dw-toast { position: relative; min-width: 280px; max-width: 380px; background: rgba(20, 20, 20, 0.92); color: #fff; border-radius: 10px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25); padding: 12px 14px 16px 14px; transform: translateY(10px); opacity: 0; pointer-events: auto; overflow: hidden; backdrop-filter: blur(4px); animation: dw-toast-in 220ms ease-out forwards; font-family: 'Poppins', sans-serif; }
+    .dw-toast.hide { animation: dw-toast-out 180ms ease-in forwards; }
+    @keyframes dw-toast-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes dw-toast-out { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(6px) scale(0.98); } }
+    .dw-toast .dw-title { font-weight: 600; margin-bottom: 2px; font-size: 14px; }
+    .dw-toast .dw-msg { font-size: 13px; line-height: 1.35; color: #eaeaea; }
+    .dw-toast.success { border-left: 4px solid #2ecc71; }
+    .dw-toast.error { border-left: 4px solid #e74c3c; }
+    .dw-toast.warning { border-left: 4px solid #f39c12; }
+    .dw-toast.info { border-left: 4px solid #3498db; }
+    .dw-toast .dw-progress { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: currentColor; transform-origin: left; animation: dw-progress-shrink var(--dw-duration, 4000ms) linear forwards; opacity: 0.9; }
+    .dw-toast.success .dw-progress { color: #2ecc71; }
+    .dw-toast.error .dw-progress { color: #e74c3c; }
+    .dw-toast.warning .dw-progress { color: #f39c12; }
+    .dw-toast.info .dw-progress { color: #3498db; }
+    @keyframes dw-progress-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+    .dw-toast .dw-close { position: absolute; top: 6px; right: 8px; background: transparent; border: none; color: #ddd; cursor: pointer; font-size: 16px; line-height: 1; padding: 2px 4px; }
+    .dw-toast .dw-close:hover { color: #fff; }
+</style>
+
+<div class="dw-toast-container" id="dwToastContainer"></div>
+
+<script src="{% static 'js/crypto.js' %}"></script>
+<script type="module">
+    import { generateAndStoreKeys } from "{% static 'js/crypto.js' %}";
+
+    function showToast(message, type = 'info', duration = 4000, title = null) {
+        try {
+            const container = document.getElementById('dwToastContainer');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `dw-toast ${type}`;
+            toast.style.setProperty('--dw-duration', `${duration}ms`);
+
+            toast.innerHTML = `
+                <button class="dw-close" aria-label="Close">×</button>
+                ${title ? `<div class="dw-title">${title}</div>` : ''}
+                <div class="dw-msg"></div>
+                <div class="dw-progress"></div>
+            `;
+            toast.querySelector('.dw-msg').textContent = message;
+
+            const autoHide = setTimeout(() => { toast.classList.add('hide'); }, duration);
+
+            toast.addEventListener('click', (e) => {
+                if (e.target.classList.contains('dw-close')) {
+                    clearTimeout(autoHide);
+                    toast.classList.add('hide');
+                }
+            });
+            toast.addEventListener('animationend', (e) => {
+                if (e.animationName === 'dw-toast-out') { toast.remove(); }
+            });
+            container.appendChild(toast);
+        } catch (err) {
+            console.error('Toast error:', err);
+        }
+    }
+
+    (function () {
+        const holder = document.getElementById('loginFlashMessages');
+        if (!holder) return;
+        holder.querySelectorAll('.msg').forEach(m => {
+            const level = (m.dataset.level || 'info').toLowerCase();
+            const text = m.dataset.text || '';
+            const map = { error: 'error', success: 'success', warning: 'warning', info: 'info', debug: 'info' };
+            showToast(text, map[level] || 'info', 4500);
+        });
+        holder.remove();
+    })();
+
+    document.querySelector('form').addEventListener('submit', async function(event) {
+        event.preventDefault();
+        
+        const password = this.password.value;
+        const password_confirm = this.password_confirm.value;
+        const submitButton = document.getElementById('registerBtn');
+
+        if (password !== password_confirm) {
+            showToast("Passwords do not match.", 'error', 4500);
+            return;
+        }
+
+        submitButton.disabled = true;
+        submitButton.textContent = 'CREATING ACCOUNT...';
+
+        const formData = new FormData(this);
+
+        try {
+            const response = await fetch(this.action, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: formData
+            });
+            
+            if (response.redirected) {
+                 showToast('Account created! Now generating your secure encryption keys. This may take a moment...', 'info', 5000);
+                
+                // After successful registration, generate and backup keys
+                const keyPair = await generateAndStoreKeys(password);
+                
+                if (keyPair) {
+                    showToast("Keys generated successfully. You can now log in.", 'success', 4500);
+                    setTimeout(() => {
+                        window.location.href = "{% url 'login' %}";
+                    }, 1500);
+                } else {
+                    showToast("Failed to generate encryption keys. Please try registering again.", 'error', 4500);
+                    submitButton.disabled = false;
+                    submitButton.textContent = 'REGISTER';
+                }
+            } else {
+                showToast("Registration failed. Please check the form for errors or username might be taken.", 'error', 4500);
+                submitButton.disabled = false;
+                submitButton.textContent = 'REGISTER';
+            }
+        } catch (error) {
+            showToast('A network error occurred.', 'error', 4500);
+            submitButton.disabled = false;
+            submitButton.textContent = 'REGISTER';
+        }
+    });
+</script>
+{% endblock %}

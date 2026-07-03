@@ -1,0 +1,708 @@
+{% load static %}
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<!-- <meta name="csrf-token" content="{{ csrf_token }}"> -->
+<title>Dashboard</title>
+<link href="{% static 'bootstrap/5.3.0/css/bootstrap.min.css' %}" rel="stylesheet"/>
+<link href="{% static 'bootstrap/1.10.5/css/bootstrap-icons.css' %}" rel="stylesheet"/>
+<link href="{% static 'css/dashboard.css' %}?v=20260612_8" rel="stylesheet"/>
+<link href="{% static 'css/chat-widget.css' %}?v=20260612_9" rel="stylesheet"/>
+<!-- Google Fonts for better typography -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<!-- <link href="{% static 'css/chat.css' %}" rel="stylesheet"> -->
+<!-- Lottie Animation Library (Local) -->
+<script src="{% static 'js/lottie.min.js' %}"></script>
+</head>
+<body data-user="{{ user.username }}">
+    {% csrf_token %}
+    <div class="dashboard-container">
+        <!-- Left Sidebar -->
+        <div class="native-sidebar">
+            <div class="sidebar-top">
+                <div class="native-sidebar-icon profile-icon" id="nativeProfileToggleBtn" title="Profile" style="font-weight: bold; font-size: 16px;">
+                    {{ user.username|make_list|first|upper }}
+                </div>
+            </div>
+            <div class="sidebar-middle" style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px;">
+                <div class="native-sidebar-icon active" data-tab="chats" title="Chats">
+                    <svg fill="none" height="20" stroke="currentColor" viewbox="0 0 24 24" width="20">
+                    <path d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                    </svg>
+                    <span class="tab-badge" id="native-badge-personal" style="display:none;">0</span>
+                </div>
+                <div class="native-sidebar-icon" data-tab="groups" title="Groups">
+                    <svg fill="none" height="20" stroke="currentColor" viewbox="0 0 24 24" width="20">
+                    <path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 004 0zM7 10a2 2 0 11-4 0 2 2 0 004 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                    </svg>
+                    <span class="tab-badge" id="native-badge-groups" style="display:none;">0</span>
+                </div>
+                <div class="native-sidebar-icon" data-tab="archive" title="Archive">
+                    <i class="bi bi-archive"></i>
+                </div>
+                <div class="native-sidebar-icon" data-tab="notes" title="Notes">
+                    <i class="bi bi-journal-text"></i>
+                </div>
+                <div class="native-sidebar-icon" data-tab="feedback" title="Feedback">
+                    <i class="bi bi-chat-square-text"></i>
+                </div>
+                {% if user.is_staff or user.is_superuser %}
+                <div class="native-sidebar-icon" data-tab="admin" title="Handle Users">
+                    <i class="bi bi-people-fill"></i>
+                </div>
+                {% endif %}
+            </div>
+            <div class="sidebar-bottom" style="margin-top: auto; display: flex; flex-direction: column; gap: 10px;">
+                <div class="native-sidebar-icon" id="nativeDarkModeBtn" title="Dark Mode">
+                    <i class="bi bi-moon"></i>
+                </div>
+                <div class="native-sidebar-icon" id="nativeRefreshBtn" title="Refresh">
+                    <i class="bi bi-arrow-repeat"></i>
+                </div>
+                <div class="native-sidebar-icon" id="nativeLogoutBtn" title="Logout">
+                    <i class="bi bi-box-arrow-right"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Container -->
+        <div class="native-chat-wrapper" id="native-chatbox">
+            <div class="chatbox-window-header">
+                <div class="window-title">Native Chat</div>
+                <div class="window-actions">
+                    <button class="window-btn expand-btn" title="Expand"><i class="bi bi-arrows-fullscreen"></i></button>
+                    <button class="window-btn close-btn" title="Close"><i class="bi bi-x-lg"></i></button>
+                </div>
+            </div>
+            <div class="chatbox-window-body">
+                <!-- Chat List -->
+                <div class="native-chat-list">
+<div class="native-chat-header">
+<input class="native-search-bar" id="nativeSearchBar" placeholder="Search people..." type="text"/>
+<div class="native-filter-tabs" id="nativeFilterTabs">
+<div class="native-filter-set" id="nativeChatFilters">
+<button class="native-filter-tab active" data-filter="all">Personal</button>
+<button class="native-filter-tab" data-filter="unread">Unread</button>
+<button class="native-filter-tab" data-filter="favorites">Favorites</button>
+<button class="native-filter-tab" data-filter="users">All</button>
+</div>
+<div class="native-filter-set" id="nativeGroupFilters" style="display: none;">
+<button class="native-filter-tab active" data-filter="all">All Groups</button>
+<button class="native-filter-tab" data-filter="unread">Unread</button>
+<button class="native-filter-tab" data-filter="favorites">Favorites</button>
+</div>
+</div>
+<div class="native-create-group-btn-container" id="nativeCreateGroupBtnContainer" style="display: none;">
+<button class="native-create-group-btn" id="nativeCreateGroupBtn">
+<i class="bi bi-plus"></i> Create New Group
+                            </button>
+</div>
+</div>
+<div class="native-modal-overlay" id="nativeCreateGroupModal" style="display: none;">
+<div class="native-modal-content">
+<div class="native-modal-header">
+<h4>Create New Group</h4>
+<button class="native-modal-close-btn" id="nativeCreateGroupCloseBtn">×</button>
+</div>
+<div class="native-modal-body">
+<div class="form-group">
+<label for="nativeGroupNameInput">Group Name:</label>
+<input id="nativeGroupNameInput" placeholder="Enter group name" required="" type="text"/>
+</div>
+<div class="form-group">
+<label for="nativeGroupDescInput">Description (optional):</label>
+<textarea id="nativeGroupDescInput" placeholder="Enter group description"></textarea>
+</div>
+<div class="form-group">
+<label>Select Members:</label>
+<input id="nativeGroupMemberSearch" placeholder="Search users..." type="text"/>
+<div class="members-list" id="nativeGroupMembersList">
+<!-- User list will be populated by JavaScript -->
+</div>
+</div>
+</div>
+<div class="native-modal-footer">
+<button class="btn-secondary" id="nativeCreateGroupCancelBtn">Cancel</button>
+<button class="btn-primary" id="createNativeGroupSaveBtn">Create Group</button>
+</div>
+</div>
+</div>
+
+<!-- Edit Profile Modal -->
+<div class="native-modal-overlay" id="nativeEditProfileModal" style="display: none;">
+<div class="native-modal-content">
+<div class="native-modal-header">
+<h4>Edit Profile</h4>
+<button class="native-modal-close-btn" id="nativeEditProfileCloseBtn">×</button>
+</div>
+<div class="native-modal-body">
+<form id="editProfileForm">
+    <div class="form-group mb-3">
+        <label class="form-label">Profile Picture</label>
+        <input type="file" class="form-control" id="editProfilePic" accept="image/*">
+    </div>
+    <div class="form-group mb-3">
+        <label class="form-label">Name</label>
+        <input type="text" class="form-control" id="editProfileName" value="{{ user.get_full_name|default:user.username }}">
+    </div>
+    <div class="form-group mb-3">
+        <label class="form-label">Designation</label>
+        <input type="text" class="form-control" id="editProfileDesignation" value="Software Engineer">
+    </div>
+    <div class="form-group mb-3">
+        <label class="form-label">Employee ID</label>
+        <input type="text" class="form-control" id="editProfileEmpId" value="EMP-1001">
+    </div>
+    <div class="form-group mb-3">
+        <label class="form-label">IP Address</label>
+        <input type="text" class="form-control" id="editProfileIp" value="{{ request.META.REMOTE_ADDR }}">
+    </div>
+</form>
+</div>
+<div class="native-modal-footer">
+<button class="btn-secondary" id="nativeEditProfileCancelBtn">Cancel</button>
+<button class="btn-primary" id="nativeEditProfileSaveBtn">Save Changes</button>
+</div>
+</div>
+</div>
+<div class="native-chats-container" id="nativeChatsList">
+<!-- Dynamic content will be loaded here -->
+</div>
+</div>
+
+<!-- Archive Container -->
+<div id="nativeArchiveContainer" class="native-module-container" style="display: none; flex: 1; padding: 20px; background: #fff; overflow-y: auto;">
+    <h2>Archived Chats</h2>
+    <div id="nativeArchiveList" style="margin-top: 20px;">
+        <!-- Populated via JS -->
+    </div>
+</div>
+
+<!-- Notes Container -->
+<div id="nativeNotesContainer" class="native-module-container" style="display: none; flex: 1; padding: 20px; background: #fff; overflow-y: auto;">
+    <h2>Personal Notes</h2>
+    <div style="margin-bottom: 20px;">
+        <input type="text" id="noteTitleInput" class="form-control mb-2" placeholder="Note Title">
+        <textarea id="noteContentInput" class="form-control mb-2" rows="3" placeholder="Note Content"></textarea>
+        <button id="saveNoteBtn" class="btn btn-primary">Save Note</button>
+    </div>
+    <div id="nativeNotesList" style="display: flex; flex-direction: column; gap: 10px;">
+        <!-- Populated via JS -->
+    </div>
+</div>
+
+<!-- Feedback Container -->
+<div id="nativeFeedbackContainer" class="native-module-container" style="display: none; flex: 1; padding: 20px; background: #fff; overflow-y: auto;">
+    <h2>Feedback</h2>
+    <div style="margin-bottom: 20px;">
+        <textarea id="feedbackInput" class="form-control mb-2" rows="3" placeholder="Your feedback..."></textarea>
+        <button id="submitFeedbackBtn" class="btn btn-primary">Submit Feedback</button>
+    </div>
+    <div id="nativeFeedbackList" style="display: flex; flex-direction: column; gap: 10px;">
+        <!-- Populated via JS -->
+    </div>
+</div>
+
+<!-- Admin Users Container -->
+<div id="nativeAdminContainer" class="native-module-container" style="display: none; flex: 1; padding: 20px; background: #fff; overflow-y: auto;">
+    <h2>User Management</h2>
+    <div id="nativeAdminUsersList" style="margin-top: 20px;">
+        <!-- Populated via JS -->
+    </div>
+</div>
+
+<!-- Main Chat Area -->
+<div class="native-main-chat" id="nativeMainChat">
+<!-- Chat Header -->
+<div class="native-chat-top-bar" id="nativeChatTopBar" style="display: none;">
+<button class="native-back-btn" id="nativeBackBtn" title="Back to chats">
+<i class="bi bi-arrow-left"></i>
+</button>
+<div class="native-chat-user-info">
+<div class="native-avatar-container">
+<div class="native-avatar" id="nativeCurrentChatAvatar" onclick="nativeViewProfile()" style="cursor: pointer;"></div>
+<div class="native-status-indicator" id="nativeCurrentChatStatus"></div>
+</div>
+<div class="native-chat-details">
+<div class="native-chat-name" id="nativeCurrentChatName">Select a chat</div>
+<div id="nativeCurrentChatType">Personal</div>
+</div>
+</div>
+<div class="native-chat-actions">
+<button class="native-action-btn native-chatCallBtn" name="callType" onclick="startAudioCall()" title="Audio Call" value="audio">
+<img alt="Call" src="{% static 'images/call.svg' %}"/>
+</button>
+<button class="native-action-btn native-chatCallBtn" name="callType" onclick="startVideoCall()" title="Video Call" value="video">
+<img alt="Video Call" src="{% static 'images/video_call.svg' %}"/>
+</button>
+<div class="native-dropdown">
+<button class="native-action-btn" title="More options">
+<img alt="More" src="{% static 'images/more.svg' %}"/>
+</button>
+<div class="native-dropdown-content">
+<div class="native-dropdown-item native-group-option danger" id="nativeMenuDeleteGroup" onclick="nativeDeleteGroup()">
+<!-- <div class="native-dropdown-item native-group-option" onclick="nativeDeleteGroup()"> -->
+<svg fill="none" height="16" stroke="currentColor" style="margin-right: 8px;" viewbox="0 0 24 24" width="16">
+<path d="M20 9v10a2 2 0 01-2 2H6a2 2 0 01-2-2V9m16-4H4a2 2 0 00-2 2v0a2 2 0 002 2h16a2 2 0 002-2v0a2 2 0 00-2-2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+                                        Delete Group
+                                    </div>
+<div class="native-dropdown-item" id="nativeFavoritesMenuItem" onclick="nativeAddToFavorites()">
+<svg fill="none" height="16" viewbox="0 0 24 24" width="16">
+<path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+                                        Add to Favorites
+                                    </div>
+<div class="native-dropdown-item" id="nativeMenuArchiveChat" onclick="nativeArchiveCurrentChat()">
+<i class="bi bi-archive" style="margin-right: 8px;"></i>
+                                        Archive Chat
+                                    </div>
+<div class="native-dropdown-item" id="nativeMenuClearChat" onclick="nativeClearChat()">
+<svg fill="none" height="16" stroke="currentColor" style="margin-right: 8px;" viewbox="0 0 24 24" width="16">
+<path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+                                        Clear Chat
+                                    </div>
+<div class="native-dropdown-item" id="nativeMenuSearch" onclick="nativeOpenChatSearch()">
+<svg fill="none" height="16" stroke="currentColor" style="margin-right: 8px;" viewbox="0 0 24 24" width="16">
+<path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+                                        Search Messages
+                                    </div>
+<div class="native-dropdown-item native-group-option" id="nativeMenuGroupInfo" onclick="nativeViewGroupInfo()">
+<svg fill="none" height="16" stroke="currentColor" style="margin-right: 8px;" viewbox="0 0 24 24" width="16">
+<path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+                                        Group Info
+                                    </div>
+<div class="native-dropdown-item native-group-option" id="nativeMenuAddMembers" onclick="nativeAddGroupMembers()">
+<svg fill="none" height="16" stroke="currentColor" style="margin-right: 8px;" viewbox="0 0 24 24" width="16">
+<path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+                                        Add Members
+                                    </div>
+<div class="native-dropdown-item native-group-option" id="nativeMenuLeaveGroup" onclick="nativeLeaveGroup()">
+<svg fill="none" height="16" stroke="currentColor" style="margin-right: 8px;" viewbox="0 0 24 24" width="16">
+<path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+                                        Leave Group
+                                    </div>
+</div>
+</div>
+</div>
+</div>
+<!-- Native Chat Search Bar (Hidden by default) -->
+<div class="chat-search-bar" id="nativeChatSearchBar" style="display: none;">
+<div class="chat-search-container">
+<svg class="search-icon" fill="none" height="16" stroke="currentColor" viewbox="0 0 24 24" width="16">
+<path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+<input autocomplete="off" class="chat-search-input" id="nativeChatSearchInput" placeholder="Search messages..." type="text"/>
+<div class="chat-search-navigation">
+<span id="nativeSearchCount">0/0</span>
+<button class="search-nav-btn" id="nativeSearchPrev" title="Previous Result">▲</button>
+<button class="search-nav-btn" id="nativeSearchNext" title="Next Result">▼</button>
+</div>
+<div class="date-picker-wrapper">
+<button class="date-picker-btn" id="nativeDatePickerBtn" title="Jump to date">📅</button>
+<input class="chat-date-input" id="nativeChatDateInput" type="date"/>
+</div>
+<button class="chat-search-close" id="nativeSearchClose" title="Close">✕</button>
+</div>
+</div>
+<!-- Chat Content Area -->
+<div class="native-chat-content" id="nativeChatContent">
+<div class="welcome-screen">
+<div class="screen-content">
+<div id="nativeWelcomeLottieAnimation" style="width: 120px; height: 120px;"></div>
+</div>
+<h2>Welcome to Chat</h2>
+<p>Select a conversation to start messaging</p>
+</div>
+</div>
+<!-- Message Input Area -->
+<div class="native-chat-input-container" id="nativeChatInputContainer" style="display: none;">
+<div class="native-chat-input-wrapper">
+<div class="native-textarea-wrapper">
+<textarea id="nativeMessageInput" placeholder=""></textarea>
+<span class="native-custom-placeholder">Type a message...</span>
+</div>
+<div class="native-input-actions">
+<label class="native-input-btn" title="Attach file">
+<svg fill="none" height="20" stroke="currentColor" viewbox="0 0 24 24" width="20">
+<path d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+<input accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png" class="native-file-input" multiple="" type="file"/>
+</label>
+<button class="native-input-btn" id="nativeEmojiBtn" title="Insert emoji" type="button">
+                                    😊
+                                </button>
+<button class="native-input-btn" id="nativeSpeechBtn" title="Speech to Text" type="button">
+<svg fill="none" height="20" stroke="currentColor" viewbox="0 0 24 24" width="20">
+<path d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</button>
+</div>
+<button id="nativeSendButton" type="button">
+<svg fill="none" height="28" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="transform:rotate(20deg);" viewbox="0 0 24 24" width="28">
+<line x1="22" x2="11" y1="2" y2="13"></line>
+<polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+</svg>
+</button>
+</div>
+<div class="native-emoji-picker" id="nativeEmojiPicker"></div>
+</div>
+</div>
+<!-- Profile Side Panel (Third Partition) -->
+<div class="native-profile-sidebar" id="nativeProfileSidebar" style="display: none;">
+    <div class="profile-sidebar-header">
+        <h5>User Profile</h5>
+        <button class="profile-close-btn" id="nativeProfileCloseBtn">✕</button>
+    </div>
+    <div class="profile-sidebar-body">
+        <div class="profile-avatar-large" id="profileSidebarAvatar">
+            {{ user.username|make_list|first|upper }}
+        </div>
+        <h4 class="profile-name" id="profileSidebarName">{{ user.get_full_name|default:user.username }}</h4>
+        <p class="profile-position" id="profileSidebarPosition">Software Engineer</p>
+        
+        <div class="profile-info-group">
+            <div class="profile-info-item" id="profileSidebarEmpIdWrapper">
+                <span class="info-label">Employee ID</span>
+                <span class="info-value" id="profileSidebarEmpId">EMP-1001</span>
+            </div>
+            <div class="profile-info-item" id="profileSidebarIpWrapper">
+                <span class="info-label">IP Address</span>
+                <span class="info-value" id="profileSidebarIp">{{ request.META.REMOTE_ADDR }}</span>
+            </div>
+            <div class="profile-info-item" id="profileSidebarLastSeenWrapper" style="display:none;">
+                <span class="info-label">Last Seen</span>
+                <span class="info-value" id="profileSidebarLastSeen">-</span>
+            </div>
+            <div class="profile-info-item" id="profileSidebarJoinedWrapper" style="display:none;">
+                <span class="info-label">Member Since</span>
+                <span class="info-value" id="profileSidebarJoined">-</span>
+            </div>
+        </div>
+
+        <button class="btn btn-primary edit-profile-btn mt-4" id="openEditProfileBtn">
+            <i class="bi bi-pencil-square"></i> Edit Profile
+        </button>
+    </div>
+</div>
+</div>
+</div>
+</div>
+<div class="modal-overlay" id="modalOverlay"></div>
+<!-- call Modal -->
+<audio id="callRingtone">
+<source src="{% static 'audio/Ringtone.mp3' %}" type="audio/mpeg"/>
+</audio>
+<!-- Sidebar with integrated header components -->
+
+<!-- Main content with scrollable container -->
+
+
+<!-- Card modal unchanged -->
+
+<!-- Template: Fullscreen Calendar Content for Calendar Widget Modal -->
+<template id="calendarFullscreenTemplate">
+<div class="calendar-fullscreen">
+<div class="cal-header">
+<button class="btn btn-sm btn-light cal-today" type="button"><i class="bi bi-calendar-event"></i>
+                    Today</button>
+<div aria-live="polite" class="cal-month">Month YYYY</div>
+<div class="cal-nav">
+<button class="btn btn-sm btn-outline-secondary cal-prev" title="Previous Month" type="button"><i class="bi bi-chevron-left"></i></button>
+<button class="btn btn-sm btn-outline-secondary cal-next" title="Next Month" type="button"><i class="bi bi-chevron-right"></i></button>
+</div>
+</div>
+<div aria-hidden="true" class="cal-weekdays" role="row"></div>
+<div aria-label="Calendar" class="cal-grid" role="grid"></div>
+<!-- Right-side Event Details Panel (dashboard calendar) -->
+<div class="event-details-panel" id="dashboard-event-details-panel">
+<div class="event-details-header">
+<h3 class="event-details-title">Event Details</h3>
+<button aria-label="Close" class="event-details-close" id="dashboard-event-details-close" type="button">
+<i class="bi bi-x"></i>
+</button>
+</div>
+<div class="event-details-content">
+<div class="event-detail-item">
+<label class="event-detail-label">Title</label>
+<div class="event-detail-value" id="dashboard-detail-title">-</div>
+</div>
+<div class="event-detail-item">
+<label class="event-detail-label">Date &amp; Time</label>
+<div class="event-detail-value" id="dashboard-detail-datetime">-</div>
+</div>
+<div class="event-detail-item">
+<label class="event-detail-label">Category</label>
+<div class="event-detail-value" id="dashboard-detail-category">-</div>
+</div>
+<div class="event-detail-item">
+<label class="event-detail-label">Location</label>
+<div class="event-detail-value" id="dashboard-detail-location">-</div>
+</div>
+<div class="event-detail-item">
+<label class="event-detail-label">Description</label>
+<div class="event-detail-value" id="dashboard-detail-description">-</div>
+</div>
+<div class="event-detail-item">
+<label class="event-detail-label">Shared With</label>
+<div class="event-detail-value" id="dashboard-detail-shared-with">-</div>
+</div>
+</div>
+<div class="event-details-actions">
+<button class="event-action-btn event-edit-btn" id="dashboard-edit-event-btn" type="button">
+<i class="bi bi-pencil"></i>
+                        Edit Event
+                    </button>
+<button class="event-action-btn event-delete-btn" id="dashboard-delete-event-btn" type="button">
+<i class="bi bi-trash"></i>
+                        Delete Event
+                    </button>
+</div>
+</div>
+</div>
+</template>
+<!-- Call modal unchanged -->
+<div class="card-modal" id="callModal" style="display: none;">
+<div class="card-header">
+<div>
+<i class="bi bi-telephone"></i>
+<h6>Voice Call</h6>
+</div>
+<button class="close-btn">×</button>
+</div>
+<div class="card-body modal-content-details">
+<div class="call-ui">
+<h5>Calling <span id="callUserName"></span></h5>
+<p>Status: <span id="callStatus">Connecting...</span></p>
+<div class="call-controls">
+<button class="btn btn-danger" id="endCallBtn"><i class="bi bi-telephone-x"></i> End Call</button>
+<button class="btn btn-secondary" id="muteCallBtn"><i class="bi bi-mic-mute"></i> Mute</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Video call modal unchanged -->
+<div class="card-modal" id="videoCallModal" style="display: none;">
+<div class="card-header">
+<div>
+<i class="bi bi-camera-video"></i>
+<h6>Video Call</h6>
+</div>
+<button class="close-btn">×</button>
+</div>
+<div class="card-body modal-content-details">
+<div class="video-call-ui">
+<h5>Video Call with <span id="videoCallUserName"></span></h5>
+<p>Status: <span id="videoCallStatus">Connecting...</span></p>
+<div class="video-preview">
+<video autoplay="" id="localVideo" muted=""></video>
+<video autoplay="" id="remoteVideo"></video>
+</div>
+<div class="call-controls">
+<button class="btn btn-danger" id="endVideoCallBtn"><i class="bi bi-camera-video-off"></i> End
+                        Call</button>
+<button class="btn btn-secondary" id="muteVideoCallBtn"><i class="bi bi-mic-mute"></i> Mute</button>
+<button class="btn btn-secondary" id="toggleCameraBtn"><i class="bi bi-camera-video-off"></i> Toggle
+                        Camera</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Chatbox unchanged -->
+<!-- <div id="chatbox" class="chatbox">
+        <div class="chatbox-header">
+            <div class="action-chat">
+               
+                <h6>Chat</h6>
+            </div>
+            <div class="header-actions">
+                <button class="dash-btn" id="chat-dash-btn" title="Dash"><i class="bi bi-dash"></i></button>
+                <button class="maximize-btn" title="Maximize/Restore"><i class="bi bi-arrows-fullscreen"></i></button>
+                <button class="close-btn" id="chat-close-btn">×</button>
+            </div>
+        </div>
+        <div class="chatbox-body">
+            <iframe id="chat-iframe" src="/chat/" style="width: 100%; height: 100vh; border: none;" frameborder="0"></iframe>
+        </div>
+    </div> -->
+<!-- mj new cha widget -->
+
+<!-- Native Profile View Modal -->
+<div id="nativeProfileViewModal">
+<div class="profile-view-content">
+<button class="profile-view-close-btn" id="nativeProfileViewClose">×</button>
+<div id="nativeProfileViewContent"></div>
+</div>
+</div>
+<!-- Voice-to-text box unchanged -->
+<!-- Video conference box unchanged -->
+<!-- Email Modal Niyati-->
+<!-- js calls-->
+<!-- Nextcloud modal unchanged -->
+<!-- Corrected HTML comment for the counter -->
+<div class="stats-widget">
+<div class="center-text">Copyright 2025 | Designed and Developed By BISAG-N</div>
+<div class="stats-right-group">
+<div class="stat-item">
+<span class="stat-label">Visits:</span>
+<span class="stat-value" id="visitCount">{{ total_hits }}</span>
+</div>
+<div class="stat-item">
+<span class="stat-label">Active Users:</span>
+<span class="stat-value" id="active-users-count">0</span>
+</div>
+</div>
+</div>
+<!-- Js scrips -->
+<!-- Jitsi external API - commented out as server 192.168.1.75 is unreachable -->
+<!-- <script src="https://192.168.1.75/libs/external_api.min.js"></script> -->
+<!-- https://192.168.7.43/libs/external_api.min.js -->
+<script src="{% static 'bootstrap/5.3.0/js/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'js/websocket.js' %}?v=20260612_3"></script>
+<script src="{% static 'js/crypto.js' %}?v=20260612_3"></script>
+<script src="{% static 'js/native-chat.js' %}?v=20260612_4"></script>
+<script src="{% static 'js/ews-directory-cache.js' %}?v=20260612_3"></script>
+<script src="{% static 'js/ews.js' %}?v=20260612_3"></script>
+<script src="{% static 'js/ews-modal-controller.js' %}?v=20260612_3"></script>
+<script src="{% static 'js/lookout-mailmanager.js' %}?v=20260612_3"></script>
+<script src="{% static 'js/lookout-composemanager.js' %}?v=20260612_3"></script>
+<script src="{% static 'js/ews-widget.js' %}?v=20260612_3"></script>
+<script src="{% static 'js/dashboard.js' %}?v=20260612_3"></script>
+<script src="{% static 'js/call.js' %}?v=20260612_3"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const profileToggleBtn = document.getElementById('nativeProfileToggleBtn');
+        const profileSidebar = document.getElementById('nativeProfileSidebar');
+        const profileCloseBtn = document.getElementById('nativeProfileCloseBtn');
+
+        // Store initial values for the current user to restore them when opening their profile
+        const initialProfileData = {
+            avatarHtml: document.getElementById('profileSidebarAvatar')?.innerHTML || '',
+            name: document.getElementById('profileSidebarName')?.textContent || '',
+            position: document.getElementById('profileSidebarPosition')?.textContent || '',
+            empId: document.getElementById('profileSidebarEmpId')?.textContent || '',
+            ip: document.getElementById('profileSidebarIp')?.textContent || ''
+        };
+
+        if (profileToggleBtn && profileSidebar && profileCloseBtn) {
+            profileToggleBtn.addEventListener('click', function() {
+                // Restore current user data
+                const avatarEl = document.getElementById('profileSidebarAvatar');
+                if (avatarEl) avatarEl.innerHTML = initialProfileData.avatarHtml;
+                
+                const nameEl = document.getElementById('profileSidebarName');
+                if (nameEl) nameEl.textContent = initialProfileData.name;
+                
+                const posEl = document.getElementById('profileSidebarPosition');
+                if (posEl) posEl.textContent = initialProfileData.position;
+                
+                const empIdEl = document.getElementById('profileSidebarEmpId');
+                if (empIdEl) empIdEl.textContent = initialProfileData.empId;
+                
+                const ipEl = document.getElementById('profileSidebarIp');
+                if (ipEl) ipEl.textContent = initialProfileData.ip;
+
+                // Show current user specific fields
+                const editBtn = document.getElementById('openEditProfileBtn');
+                if (editBtn) editBtn.style.display = 'block';
+
+                const empIdWrap = document.getElementById('profileSidebarEmpIdWrapper');
+                if (empIdWrap) empIdWrap.style.display = 'flex';
+
+                const ipWrap = document.getElementById('profileSidebarIpWrapper');
+                if (ipWrap) ipWrap.style.display = 'flex';
+
+                // Hide other user specific fields
+                const lastSeenWrap = document.getElementById('profileSidebarLastSeenWrapper');
+                if (lastSeenWrap) lastSeenWrap.style.display = 'none';
+
+                const joinedWrap = document.getElementById('profileSidebarJoinedWrapper');
+                if (joinedWrap) joinedWrap.style.display = 'none';
+
+                profileSidebar.classList.toggle('open');
+            });
+
+            profileCloseBtn.addEventListener('click', function() {
+                profileSidebar.classList.remove('open');
+            });
+        }
+
+        // Edit Profile Modal Logic
+        const openEditProfileBtn = document.getElementById('openEditProfileBtn');
+        const editProfileModal = document.getElementById('nativeEditProfileModal');
+        const editProfileCloseBtn = document.getElementById('nativeEditProfileCloseBtn');
+        const editProfileCancelBtn = document.getElementById('nativeEditProfileCancelBtn');
+        const editProfileSaveBtn = document.getElementById('nativeEditProfileSaveBtn');
+
+        if (openEditProfileBtn && editProfileModal) {
+            openEditProfileBtn.addEventListener('click', function() {
+                editProfileModal.style.display = 'flex';
+            });
+
+            const closeEditModal = function() {
+                editProfileModal.style.display = 'none';
+            };
+
+            if (editProfileCloseBtn) editProfileCloseBtn.addEventListener('click', closeEditModal);
+            if (editProfileCancelBtn) editProfileCancelBtn.addEventListener('click', closeEditModal);
+            
+            // Allow closing by clicking outside the modal content
+            editProfileModal.addEventListener('click', function(e) {
+                if (e.target === editProfileModal) {
+                    closeEditModal();
+                }
+            });
+
+            if (editProfileSaveBtn) {
+                editProfileSaveBtn.addEventListener('click', function() {
+                    // Update the UI fields with the new values
+                    const nameVal = document.getElementById('editProfileName').value;
+                    const desigVal = document.getElementById('editProfileDesignation').value;
+                    const empIdVal = document.getElementById('editProfileEmpId').value;
+                    const ipVal = document.getElementById('editProfileIp').value;
+                    // Note: Profile Picture updating would require a backend endpoint and FormData
+                    const picInput = document.getElementById('editProfilePic');
+                    if (picInput.files && picInput.files[0]) {
+                        const reader = new FileReader();
+                        reader.onload = function(e) {
+                            const avatarContainer = document.querySelector('.profile-avatar-large');
+                            avatarContainer.innerHTML = `<img src="${e.target.result}" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;">`;
+                        }
+                        reader.readAsDataURL(picInput.files[0]);
+                    }
+
+                    document.querySelector('.profile-name').textContent = nameVal;
+                    document.querySelector('.profile-position').textContent = desigVal;
+                    
+                    const empIdEl = document.getElementById('profileSidebarEmpId');
+                    if (empIdEl) empIdEl.textContent = empIdVal;
+                    
+                    const ipEl = document.getElementById('profileSidebarIp');
+                    if (ipEl) ipEl.textContent = ipVal;
+
+                    // Update initial data so it's preserved on toggle
+                    initialProfileData.name = nameVal;
+                    initialProfileData.position = desigVal;
+                    initialProfileData.empId = empIdVal;
+                    initialProfileData.ip = ipVal;
+                    const updatedAvatar = document.querySelector('.profile-avatar-large');
+                    if (updatedAvatar) initialProfileData.avatarHtml = updatedAvatar.innerHTML;
+
+                    closeEditModal();
+                });
+            }
+        }
+    });
+</script>
+</body>
+</html>

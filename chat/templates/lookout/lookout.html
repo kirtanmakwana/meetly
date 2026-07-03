@@ -1,0 +1,495 @@
+<!-- lookout.html -->
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LookOut</title>
+    <link href="{% static 'css/lookout/lookout.css' %}" rel="stylesheet">
+    <link href="{% static 'css/lookout/calender.css' %}" rel="stylesheet">
+    <!-- Bootstrap CSS -->
+    <link href="{% static 'bootstrap/5.3.0/css/bootstrap.min.css' %}" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="{% static 'bootstrap/1.10.5/css/bootstrap-icons.css' %}" rel="stylesheet">
+
+</head>
+
+<body data-user-id="{{ user.id }}" 
+      data-username="{{ user.username }}" 
+      data-user-email="{{ user.email }}"
+      data-user-first-name="{{ user.first_name }}"
+      data-user-last-name="{{ user.last_name }}">
+    <div class="top-bar">
+        <div class="logo">LookOut</div>
+        <input class="search-bar" type="text" placeholder="Search" />
+        <div class="user-greeting" id="user-greeting"
+            data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}"
+            data-first-name="{{ user.first_name|default:user.username }}">
+            {% if user.is_authenticated %}
+            Hello, {{ user.username|capfirst }}
+            {% else %}
+            Hello
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Toggle Sidebar -->
+    <div class="toggle-sidebar">
+        <div class="toggle-icon active" data-view="mail">
+            <i class="bi bi-envelope"></i>
+        </div>
+        <div class="toggle-icon" data-view="calendar">
+            <i class="bi bi-calendar3"></i>
+        </div>
+    </div>
+
+    <div class="secondary-bar" id="secondary-bar">
+        <button class="compose-btn"><i class="bi bi-pencil-square"></i> New Mail</button>
+        <span class="secondary-divider"></span>
+        <button class="secondary-btn"><i class="bi bi-trash"></i> Delete</button>
+        <button class="secondary-btn"><i class="bi bi-archive"></i> Archive</button>
+        <!-- <span class="secondary-divider"></span>
+        <button class="secondary-btn"><i class="bi bi-reply-all"></i> Reply all</button>
+        <span class="secondary-divider"></span> -->
+        <button class="secondary-btn"><i class="bi bi-envelope"></i> Read / Unread</button>
+        <button class="secondary-btn"><i class="bi bi-flag"></i> Flag / Unflag</button>
+        <span class="secondary-divider"></span>
+
+        <!-- Calendar Mode Button -->
+        <button class="calendar-compose-btn" style="display: none;"><i class="bi bi-calendar-plus"></i> New
+            Event</button>
+        <!-- Calendar Divider -->
+        <span class="calendar-divider" style="display: none;"></span>
+        <!-- Calendar View Buttons -->
+        <button class="calendar-view-btn" data-view="day" style="display: none;"><i class="bi bi-calendar-day"></i>
+            Day</button>
+        <button class="calendar-view-btn" data-view="week" style="display: none;"><i class="bi bi-calendar-week"></i>
+            Week</button>
+        <button class="calendar-view-btn" data-view="month" style="display: none;"><i class="bi bi-calendar-month"></i>
+            Month</button>
+    </div>
+
+    <!-- Compose Ribbon Bar (hidden by default) -->
+    <div class="compose-ribbon-bar" id="compose-ribbon-bar" style="display:none;">
+        <!-- Ribbon toolbar as described, with all buttons and dropdowns -->
+        <select class="compose-font-select">
+            <option>Aptos</option>
+            <option>Arial</option>
+            <option>Calibri</option>
+            <option>Times New Roman</option>
+        </select>
+        <select class="compose-font-size-select">
+            <option>10</option>
+            <option>11</option>
+            <option>12</option>
+            <option>14</option>
+            <option>16</option>
+            <option>18</option>
+            <option>20</option>
+            <option>24</option>
+            <option>36</option>
+            <option>48</option>
+            <option>72</option>
+        </select>
+        <button class="compose-btn-icon" title="Bold"><i class="bi bi-type-bold"></i></button>
+        <button class="compose-btn-icon" title="Italic"><i class="bi bi-type-italic"></i></button>
+        <button class="compose-btn-icon" title="Underline"><i class="bi bi-type-underline"></i></button>
+        <button class="compose-btn-icon" title="Strikethrough"><i class="bi bi-type-strikethrough"></i></button>
+        <div class="compose-split-btn compose-highlighter-btn">
+            <button class="compose-btn-icon" title="Highlight"><i class="bi bi-pencil-fill"></i></button>
+            <button class="compose-btn-icon compose-dropdown-arrow" title="Highlight Colors"><i
+                    class="bi bi-caret-down-fill"></i></button>
+            <div class="compose-dropdown compose-highlighter-dropdown">
+                <button class="compose-btn-icon highlight-none" style="width:100%;justify-content:flex-start;">No Fill</button>
+                <div class="color-grid">
+                    <div class="highlight-color" data-color="#000000" style="background:#000000;"></div>
+                    <div class="highlight-color" data-color="#7f7f7f" style="background:#7f7f7f;"></div>
+                    <div class="highlight-color" data-color="#c00000" style="background:#c00000;"></div>
+                    <div class="highlight-color" data-color="#ff0000" style="background:#ff0000;"></div>
+                    <div class="highlight-color" data-color="#ffc000" style="background:#ffc000;"></div>
+                    <div class="highlight-color" data-color="#ffff00" style="background:#ffff00;"></div>
+                    <div class="highlight-color" data-color="#92d050" style="background:#92d050;"></div>
+                    <div class="highlight-color" data-color="#00b050" style="background:#00b050;"></div>
+                    <div class="highlight-color" data-color="#00b0f0" style="background:#00b0f0;"></div>
+                    <div class="highlight-color" data-color="#0070c0" style="background:#0070c0;"></div>
+                    <div class="highlight-color" data-color="#002060" style="background:#002060;"></div>
+                    <div class="highlight-color" data-color="#7030a0" style="background:#7030a0;"></div>
+                    <!-- Extended palette -->
+                    <div class="highlight-color" data-color="#fff2cc" style="background:#fff2cc;"></div>
+                    <div class="highlight-color" data-color="#fde9d9" style="background:#fde9d9;"></div>
+                    <div class="highlight-color" data-color="#f2dcdb" style="background:#f2dcdb;"></div>
+                    <div class="highlight-color" data-color="#d9d2e9" style="background:#d9d2e9;"></div>
+                    <div class="highlight-color" data-color="#d0e0e3" style="background:#d0e0e3;"></div>
+                    <div class="highlight-color" data-color="#d9ead3" style="background:#d9ead3;"></div>
+                    <div class="highlight-color" data-color="#fff2cc" style="background:#fff2cc;"></div>
+                    <div class="highlight-color" data-color="#fce4ec" style="background:#fce4ec;"></div>
+                    <div class="highlight-color" data-color="#e3f2fd" style="background:#e3f2fd;"></div>
+                    <div class="highlight-color" data-color="#f3e5f5" style="background:#f3e5f5;"></div>
+                </div>
+                <div style="padding:6px 10px;display:flex;align-items:center;gap:8px;">
+                    <span style="font-size:12px;color:#666;">Custom Color</span>
+                    <input type="color" class="highlight-custom-color" />
+                </div>
+            </div>
+        </div>
+        <div class="compose-split-btn compose-fontcolor-btn">
+            <button class="compose-btn-icon" title="Font Color"><i class="bi bi-palette-fill"></i></button>
+            <button class="compose-btn-icon compose-dropdown-arrow" title="Font Colors"><i
+                    class="bi bi-caret-down-fill"></i></button>
+            <div class="compose-dropdown compose-fontcolor-dropdown">
+                <button class="compose-btn-icon font-auto" style="width:100%;justify-content:flex-start;">Automatic</button>
+                <div class="color-grid">
+                    <div class="font-color" data-color="#000000" style="background:#000000;"></div>
+                    <div class="font-color" data-color="#7f7f7f" style="background:#7f7f7f;"></div>
+                    <div class="font-color" data-color="#c00000" style="background:#c00000;"></div>
+                    <div class="font-color" data-color="#ff0000" style="background:#ff0000;"></div>
+                    <div class="font-color" data-color="#ffc000" style="background:#ffc000;"></div>
+                    <div class="font-color" data-color="#ffff00" style="background:#ffff00;"></div>
+                    <div class="font-color" data-color="#92d050" style="background:#92d050;"></div>
+                    <div class="font-color" data-color="#00b050" style="background:#00b050;"></div>
+                    <div class="font-color" data-color="#00b0f0" style="background:#00b0f0;"></div>
+                    <div class="font-color" data-color="#0070c0" style="background:#0070c0;"></div>
+                    <div class="font-color" data-color="#002060" style="background:#002060;"></div>
+                    <div class="font-color" data-color="#7030a0" style="background:#7030a0;"></div>
+                    <!-- Extended palette -->
+                    <div class="font-color" data-color="#ffffff" style="background:#ffffff;border:1px solid #ddd;"></div>
+                    <div class="font-color" data-color="#f2f2f2" style="background:#f2f2f2;"></div>
+                    <div class="font-color" data-color="#d9d9d9" style="background:#d9d9d9;"></div>
+                    <div class="font-color" data-color="#bfbfbf" style="background:#bfbfbf;"></div>
+                    <div class="font-color" data-color="#a6a6a6" style="background:#a6a6a6;"></div>
+                    <div class="font-color" data-color="#8c8c8c" style="background:#8c8c8c;"></div>
+                    <div class="font-color" data-color="#595959" style="background:#595959;"></div>
+                    <div class="font-color" data-color="#404040" style="background:#404040;"></div>
+                    <div class="font-color" data-color="#262626" style="background:#262626;"></div>
+                </div>
+                <div style="padding:6px 10px;display:flex;align-items:center;gap:8px;">
+                    <span style="font-size:12px;color:#666;">Custom Color</span>
+                    <input type="color" class="font-custom-color" />
+                </div>
+            </div>
+        </div>
+        <button class="compose-btn-icon" title="Clear Formatting"><i class="bi bi-x-circle"></i></button>
+        <button class="compose-btn-icon" title="Bullets"><i class="bi bi-list-ul"></i></button>
+        <button class="compose-btn-icon" title="Numbering"><i class="bi bi-list-ol"></i></button>
+        <button class="compose-btn-icon" title="Decrease Indent"><i class="bi bi-text-indent-right"></i></button>
+        <button class="compose-btn-icon" title="Increase Indent"><i class="bi bi-text-indent-left"></i></button>
+        <div class="compose-dropdown-btn compose-align-btn">
+            <button class="compose-btn-icon" title="Align"><i class="bi bi-text-left"></i><i
+                    class="bi bi-caret-down-fill small-arrow"></i></button>
+            <div class="compose-dropdown compose-align-dropdown">
+                <button class="compose-btn-icon"><i class="bi bi-text-left"></i> Left</button>
+                <button class="compose-btn-icon"><i class="bi bi-text-center"></i> Center</button>
+                <button class="compose-btn-icon"><i class="bi bi-text-right"></i> Right</button>
+            </div>
+        </div>
+        <div class="compose-dropdown-btn compose-spacing-btn">
+            <button class="compose-btn-icon" title="Spacing"><i class="bi bi-text-paragraph"></i><i
+                    class="bi bi-caret-down-fill small-arrow"></i></button>
+            <div class="compose-dropdown compose-spacing-dropdown">
+                <button class="compose-btn-icon">1.0</button>
+                <button class="compose-btn-icon">1.15</button>
+                <button class="compose-btn-icon">1.5</button>
+                <button class="compose-btn-icon">2.0</button>
+            </div>
+        </div>
+        <button class="compose-btn-icon" title="Attach File"><i class="bi bi-paperclip"></i></button>
+        <div class="compose-dropdown-btn compose-link-btn">
+            <button class="compose-btn-icon" title="Link"><i class="bi bi-link-45deg"></i><i
+                    class="bi bi-caret-down-fill small-arrow"></i></button>
+            <div class="compose-dropdown compose-link-dropdown">
+                <button class="compose-btn-icon insert-link-btn">Insert Link</button>
+                <button class="compose-btn-icon remove-link-btn">Remove Link</button>
+            </div>
+        </div>
+        <span class="compose-toolbar-spacer"></span>
+        <button class="compose-btn-icon" title="High Priority"><i class="bi bi-exclamation"></i></button>
+        <button class="compose-btn-icon" title="Low Priority"><i class="bi bi-arrow-down"></i></button>
+        <button class="compose-btn-icon close-compose-bar-btn" title="Close" style="margin-left:16px;"><i
+                class="bi bi-x"></i></button>
+    </div>
+
+    <!-- Main Content Container -->
+    <div class="main-content-container">
+        <!-- Mail View -->
+        <div id="mail-view" class="view-container active">
+            <div class="main-container">
+                <div class="sidebar">
+                    <ul class="sidebar-menu">
+                        <li><i class="bi bi-inbox"></i> Inbox</li>
+                        <li><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-send" viewBox="0 0 16 16">
+                            <path d="M15.854.146a.5.5 0 0 1 .11.54l-5.819 14.547a.75.75 0 0 1-1.329.124l-3.178-4.995L.643 7.184a.75.75 0 0 1 .124-1.33L15.314.037a.5.5 0 0 1 .54.11ZM6.636 10.07l2.761 4.338L14.13 2.576zm6.787-8.201L1.591 6.602l4.339 2.76z"/>
+                          </svg> Sent Items</li>
+                        <li><i class="bi bi-file-earmark-text"></i> Drafts</li>
+                        <li><i class="bi bi-trash"></i> Deleted Items</li>
+                        <li><i class="bi bi-archive"></i> Archive</li>
+                        <li><i class="bi bi-journal-text"></i> Notes</li>
+                    </ul>
+                </div>
+                <div class="content">
+                    <div id="mail-list-panel" class="mail-list-panel" style="display:none;">
+                        <div class="mail-list-header">
+                            <div class="mail-filter-dropdown" id="mail-filter-dropdown" style="display: none;">
+                                <div class="filter-header">
+                                    <span>Filter by Date</span>
+                                    <button class="filter-close-btn"><i class="bi bi-x"></i></button>
+                                </div>
+                                <div class="filter-options">
+                                    <button class="filter-option" data-filter="today">
+                                        <i class="bi bi-calendar-day"></i> Today
+                                    </button>
+                                    <button class="filter-option" data-filter="this_week">
+                                        <i class="bi bi-calendar-week"></i> This Week
+                                    </button>
+                                    <button class="filter-option" data-filter="this_month">
+                                        <i class="bi bi-calendar-month"></i> This Month
+                                    </button>
+                                    <button class="filter-option" data-filter="custom">
+                                        <i class="bi bi-calendar-range"></i> Custom Range
+                                    </button>
+                                </div>
+                                <div class="filter-custom-range" id="filter-custom-range" style="display: none;">
+                                    <div class="filter-date-inputs">
+                                        <div class="filter-input-group">
+                                            <label>From:</label>
+                                            <input type="date" id="filter-date-from" class="filter-date-input">
+                                        </div>
+                                        <div class="filter-input-group">
+                                            <label>To:</label>
+                                            <input type="date" id="filter-date-to" class="filter-date-input">
+                                        </div>
+                                    </div>
+                                    <button class="filter-apply-btn" id="filter-apply-custom">Apply</button>
+                                </div>
+                                <div class="filter-actions">
+                                    <button class="filter-clear-btn" id="filter-clear-btn">Clear Filter</button>
+                                </div>
+                            </div>
+                            <div class="mail-list-select-all">
+                                <input type="checkbox" class="mail-select-all-checkbox" id="mail-select-all" title="Select all">
+                            </div>
+                            <div class="mail-list-pagination">
+                                <span class="mail-list-range">1-10 of 0</span>
+                                <button class="mail-list-prev-btn" disabled><i class="bi bi-chevron-left"></i></button>
+                                <button class="mail-list-next-btn" disabled><i class="bi bi-chevron-right"></i></button>
+                            </div>
+                            <div class="mail-list-actions">
+                                <button class="mail-list-filter-btn"><i class="bi bi-funnel"></i></button>
+                                <button class="mail-list-close-btn"><i class="bi bi-x-circle"></i></button>
+                            </div>
+                        </div>
+                        <!-- Mail items will be inserted here by JS -->
+                    </div>
+                    <div id="mail-detail-panel" class="mail-detail-panel" style="display:none;">
+                        <div class="mail-detail-content">
+                            <!-- Mail content will be loaded here -->
+                        </div>
+                        <div class="mail-reply-container"></div>
+                    </div>
+                    <div id="notes-detail-panel" class="notes-detail-panel" style="display:none;">
+                        <!-- Notes content will be loaded here -->
+                    </div>
+                    <div id="mail-detail-popup-overlay" class="mail-detail-popup-overlay"></div>
+                    <!-- Compose Area (hidden by default) -->
+                    <div id="compose-area" class="compose-area" style="display:none;">
+                        <div class="compose-fields">
+                            <div class="compose-to-container">
+                                <input class="compose-to" type="text" placeholder="To" />
+                                <div class="compose-field-buttons">
+                                    <button class="compose-field-btn" id="cc-btn">Cc</button>
+                                    <button class="compose-field-btn" id="bcc-btn">Bcc</button>
+                                </div>
+                            </div>
+                            <input class="compose-cc" type="text" placeholder="Cc" style="display:none;" />
+                            <input class="compose-bcc" type="text" placeholder="Bcc" style="display:none;" />
+                            <input class="compose-subject" type="text" placeholder="Subject" />
+                        </div>
+                        <!-- Priority Indicator -->
+                        <div id="compose-priority-indicator" class="compose-priority-indicator" style="display: none;">
+                            <div class="priority-indicator-content">
+                                <i class="priority-icon"></i>
+                                <span class="priority-text"></span>
+                            </div>
+                        </div>
+                        <div class="compose-body" contenteditable="true" spellcheck="true"></div>
+                        <div class="compose-attachments" id="compose-attachments"></div>
+                        <div class="compose-actions">
+                            <button class="btn send-compose-btn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-send" viewBox="0 0 16 16">
+                                <path d="M15.854.146a.5.5 0 0 1 .11.54l-5.819 14.547a.75.75 0 0 1-1.329.124l-3.178-4.995L.643 7.184a.75.75 0 0 1 .124-1.33L15.314.037a.5.5 0 0 1 .54.11ZM6.636 10.07l2.761 4.338L14.13 2.576zm6.787-8.201L1.591 6.602l4.339 2.76z"/>
+                              </svg> Send</button>
+                            <button class="btn discard-compose-btn">Discard</button>
+                        </div>
+                        <input type="file" id="compose-attach-input" style="display:none;" multiple />
+                    </div>
+                    <img src="{% static 'mi/indian-navy-seeklogo.png' %}" id="app-logo-bg" alt="Logo" />
+                </div>
+            </div>
+        </div>
+
+        <!-- Calendar View -->
+        <div id="calendar-view" class="view-container">
+            <div class="calendar-layout">
+                <div class="calendar-widget">
+                    <div class="calendar-header">
+                        <div class="calendar-nav">
+                            <button class="calendar-nav-btn month-selector" id="month-selector">
+                                <span class="current-month-year">August 2025</span>
+                            </button>
+                            <div class="calendar-nav-arrows">
+                                <button class="calendar-nav-btn" id="prev-month">
+                                    <i class="bi bi-chevron-left"></i>
+                                </button>
+                                <button class="calendar-nav-btn" id="next-month">
+                                    <i class="bi bi-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="calendar-body">
+                        <div class="calendar-weekdays">
+                            <div class="weekday">S</div>
+                            <div class="weekday">M</div>
+                            <div class="weekday">T</div>
+                            <div class="weekday">W</div>
+                            <div class="weekday">T</div>
+                            <div class="weekday">F</div>
+                            <div class="weekday">S</div>
+                        </div>
+                        <div class="calendar-days" id="calendar-days">
+                            <!-- Calendar days will be populated by JavaScript -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Year/Month Selection Layout -->
+                <div class="year-month-selector" id="year-month-selector" style="display: none;">
+                    <div class="selector-header">
+                        <div class="selector-nav">
+                            <button class="selector-nav-btn" id="prev-year-selector">
+                                <i class="bi bi-chevron-left"></i>
+                            </button>
+                            <span class="current-year" id="current-year">2025</span>
+                            <button class="selector-nav-btn" id="next-year-selector">
+                                <i class="bi bi-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="months-grid">
+                        <div class="month-item" data-month="0">Jan</div>
+                        <div class="month-item" data-month="1">Feb</div>
+                        <div class="month-item" data-month="2">Mar</div>
+                        <div class="month-item" data-month="3">Apr</div>
+                        <div class="month-item" data-month="4">May</div>
+                        <div class="month-item" data-month="5">Jun</div>
+                        <div class="month-item" data-month="6">Jul</div>
+                        <div class="month-item" data-month="7">Aug</div>
+                        <div class="month-item" data-month="8">Sep</div>
+                        <div class="month-item" data-month="9">Oct</div>
+                        <div class="month-item" data-month="10">Nov</div>
+                        <div class="month-item" data-month="11">Dec</div>
+                    </div>
+                </div>
+
+                <div class="calendar-content-area">
+                    <!-- Content Area Top Bar -->
+                    <div class="content-top-bar">
+                        <button class="today-btn" id="today-btn">
+                            <i class="bi bi-calendar-check"></i>
+                            Today
+                        </button>
+                    </div>
+                    <!-- Empty area for future calendar content -->
+                </div>
+
+                <!-- Event Details Panel -->
+                <div class="event-details-panel" id="event-details-panel">
+                    <div class="event-details-header">
+                        <h3 class="event-details-title">Event Details</h3>
+                        <button class="event-details-close" id="event-details-close">
+                            <i class="bi bi-x"></i>
+                        </button>
+                    </div>
+                    <div class="event-details-content">
+                        <div class="event-detail-item">
+                            <label class="event-detail-label">Title</label>
+                            <div class="event-detail-value" id="detail-title">-</div>
+                        </div>
+                        <div class="event-detail-item">
+                            <label class="event-detail-label">Date & Time</label>
+                            <div class="event-detail-value" id="detail-datetime">-</div>
+                        </div>
+                        <div class="event-detail-item">
+                            <label class="event-detail-label">Category</label>
+                            <div class="event-detail-value" id="detail-category">-</div>
+                        </div>
+                        <div class="event-detail-item">
+                            <label class="event-detail-label">Location</label>
+                            <div class="event-detail-value" id="detail-location">-</div>
+                        </div>
+                        <div class="event-detail-item">
+                            <label class="event-detail-label">Description</label>
+                            <div class="event-detail-value" id="detail-description">-</div>
+                        </div>
+                        <div class="event-detail-item">
+                            <label class="event-detail-label">Shared With</label>
+                            <div class="event-detail-value" id="detail-shared-with">-</div>
+                        </div>
+                    </div>
+                    <div class="event-details-actions">
+                        <button class="event-action-btn event-edit-btn" id="edit-event-btn">
+                            <i class="bi bi-pencil"></i>
+                            Edit Event
+                        </button>
+                        <button class="event-action-btn event-delete-btn" id="delete-event-btn">
+                            <i class="bi bi-trash"></i>
+                            Delete Event
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Warning Popup for Missing Subject -->
+    <div id="warning-popup-overlay" class="warning-popup-overlay" style="display: none;">
+        <div class="warning-popup">
+            <h3>Missing subject</h3>
+            <p>Do you want to send this message without a subject?</p>
+            <div class="warning-popup-buttons">
+                <button class="btn btn-primary" id="warning-send-btn">Send</button>
+                <button class="btn btn-secondary" id="warning-dont-send-btn">Don't send</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lottie library for animations -->
+    <script src="{% static 'js/lottie.js' %}"></script>
+    <script>
+        // Make Django static path available to JS
+        window.STATIC_URL = "{% static '' %}";
+        // Use same host by default; override here if you run websocket server on a different host:port
+        window.CALENDAR_WS_HOST = window.CALENDAR_WS_HOST || window.location.host;
+        // If you must connect to a different host during development, set like:
+        // window.CALENDAR_WS_HOST = "192.168.150.138:8050";
+    </script>
+    <script src="{% static 'js/email_websocket.js' %}" defer></script>
+    <script src="{% static 'js/cal_websocket.js' %}" defer></script>
+    <script src="{% static 'js/notes_websocket.js' %}" defer></script>
+    <script src="{% static 'js/lookout-mailmanager.js' %}" defer></script>
+    <script src="{% static 'js/lookout-composemanager.js' %}" defer></script>
+    <script src="{% static 'js/lookout-search.js' %}" defer></script>
+    <script src="{% static 'js/lookout-main.js' %}" defer></script>
+    <script src="{% static 'js/calender.js' %}" defer></script>
+    <!-- Note: If you have an ai-reply.js, ensure it's also loaded if needed, e.g.: -->
+    <!-- <script type="module" src="{% static 'js/ai-reply.js' %}" defer></script> -->
+    <!-- SVG filter for liquid glass effect -->
+    <svg class="liquid-glass-svg-filter">
+        <filter id="glass-distortion">
+            <feTurbulence type="turbulence" baseFrequency="0.02 0.04" numOctaves="2" result="turb" seed="8" />
+            <feDisplacementMap in2="turb" in="SourceGraphic" scale="8" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+    </svg>
+</body>
+
+</html>

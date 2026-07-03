@@ -1,0 +1,474 @@
+{% extends 'chat/base.html' %}
+
+{% block title %}Login - Meetly{% endblock %}
+{% load static %}
+
+{% block extra_css %}
+<!-- Google Fonts for better typography -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+    /* Reset and general styles */
+    body, html {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background-color: #C0A9CF !important; /* Muted light purple from screenshot */
+        font-family: 'Poppins', sans-serif;
+    }
+
+    /* Override base.css pseudo elements */
+    .login-page-body::before {
+        display: none !important;
+    }
+
+    .login-page-body {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+
+    /* The main large white card */
+    .main-card {
+        background: #FDFDFD;
+        border-radius: 40px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.1);
+        width: 100%;
+        max-width: 1000px;
+        height: 600px;
+        display: flex;
+        overflow: hidden;
+        position: relative;
+        border: 8px solid #F4F4F4; /* Inner slight border effect */
+    }
+
+    /* Left Side: Title and Illustration */
+    .left-side {
+        flex: 1.2;
+        padding: 80px 40px 40px 40px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        text-align: center;
+        background: #FDFDFD;
+    }
+
+    .main-title {
+        color: #6C5CE7; /* Bright purple */
+        font-size: 32px;
+        font-weight: 700;
+        margin: 0 0 5px 0;
+        letter-spacing: 0.5px;
+    }
+
+    .sub-title {
+        color: #A0A0A0;
+        font-size: 16px;
+        font-weight: 400;
+        margin: 0 0 30px 0;
+    }
+
+    .illustration-container {
+        width: 100%;
+        max-width: 320px;
+        margin-top: 20px;
+    }
+
+    .illustration-container img {
+        width: 100%;
+        height: auto;
+        object-fit: contain;
+    }
+
+    /* Right Side: Form Container */
+    .right-side {
+        flex: 1;
+        background: #FDFDFD;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 40px;
+    }
+
+    /* The inner form card */
+    .form-card {
+        background: #FFFFFF;
+        border-radius: 24px;
+        box-shadow: 0 15px 40px rgba(0, 0, 0, 0.04), 0 5px 10px rgba(0,0,0,0.02);
+        padding: 40px 35px;
+        width: 100%;
+        max-width: 340px;
+        text-align: center;
+        border: 1px solid #FAFAFA;
+    }
+
+    .form-card h2 {
+        color: #333333;
+        font-size: 22px;
+        font-weight: 600;
+        margin: 0 0 5px 0;
+    }
+
+    .form-card p {
+        color: #B3B3B3;
+        font-size: 13px;
+        margin: 0 0 30px 0;
+        font-weight: 400;
+    }
+
+    .form-group {
+        margin-bottom: 20px;
+        text-align: left;
+    }
+
+    .form-group input {
+        width: 100%;
+        padding: 14px 20px;
+        border: 1.5px solid #F0F0F0;
+        border-radius: 12px;
+        font-size: 13px;
+        color: #333;
+        transition: all 0.3s ease;
+        box-sizing: border-box;
+        font-family: 'Poppins', sans-serif;
+        background: #FAFAFA;
+    }
+
+    .form-group input:focus {
+        outline: none;
+        border-color: #6C5CE7;
+        background: #FFFFFF;
+        box-shadow: 0 0 0 4px rgba(108, 92, 231, 0.1);
+    }
+
+    .form-group input::placeholder {
+        color: #C0C0C0;
+        font-weight: 400;
+    }
+
+    .form-links {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        color: #A0A0A0;
+        margin-bottom: 30px;
+        padding: 0 5px;
+        font-weight: 500;
+    }
+
+    .form-links label {
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+    }
+
+    .form-links input[type="checkbox"] {
+        margin-right: 6px;
+        accent-color: #6C5CE7;
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+    }
+
+    .form-links a {
+        color: #A0A0A0;
+        text-decoration: none;
+        transition: color 0.3s;
+    }
+
+    .form-links a:hover {
+        color: #6C5CE7;
+    }
+
+    .btn-login {
+        background-color: #6C5CE7;
+        color: white;
+        border: none;
+        border-radius: 25px;
+        padding: 14px;
+        width: 100%;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-family: 'Poppins', sans-serif;
+        box-shadow: 0 10px 20px rgba(108, 92, 231, 0.2);
+    }
+
+    .btn-login:hover {
+        background-color: #5A4BCF;
+        transform: translateY(-2px);
+        box-shadow: 0 12px 25px rgba(108, 92, 231, 0.3);
+    }
+
+    .btn-login:active {
+        transform: translateY(0);
+    }
+
+    .footer-credit {
+        position: absolute;
+        bottom: 20px;
+        width: 100%;
+        text-align: center;
+        color: #8c8c8c;
+        font-size: 12px;
+        font-family: 'Poppins', sans-serif;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .main-card {
+            flex-direction: column;
+            height: auto;
+            border-width: 4px;
+        }
+        .left-side {
+            padding: 40px 20px 20px 20px;
+        }
+        .right-side {
+            padding: 20px 20px 40px 20px;
+        }
+        .form-card {
+            padding: 30px 25px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="login-page-body">
+    <div class="main-card">
+        <!-- Left Side: Illustration and Titles -->
+        <div class="left-side">
+            <h1 class="main-title">Meetly</h1>
+            <p class="sub-title">Between your couple</p>
+            <div class="illustration-container">
+                <img src="{% static 'images/login-illustration.png' %}" alt="Login Illustration">
+            </div>
+        </div>
+
+        <!-- Right Side: Login Form -->
+        <div class="right-side">
+            <div class="form-card">
+                <h2>Welcome</h2>
+                <p>Login to continue</p>
+
+                {% if messages %}
+                <div id="loginFlashMessages" style="display:none;">
+                    {% for message in messages %}
+                    <div class="msg"
+                        data-level="{% if message.tags == 'error' %}error{% else %}{{ message.tags }}{% endif %}"
+                        data-text="{{ message|escape }}"></div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <form method="post" action="{% url 'login' %}">
+                    {% csrf_token %}
+                    
+                    <div class="form-group">
+                        <input type="text" id="username" name="username" placeholder="Username" required>
+                    </div>
+
+                    <div class="form-group">
+                        <input type="password" id="password" name="password" placeholder="Password" required>
+                    </div>
+
+                    <div class="form-links">
+                        <label>
+                            <input type="checkbox" name="remember"> remember
+                        </label>
+                        <a href="#">forgot password</a>
+                    </div>
+
+                    <button type="submit" class="btn-login" id="loginBtn">LOGIN</button>
+                    
+                    <div style="text-align: center; margin-top: 20px; font-size: 13px; color: #A0A0A0; font-weight: 500;">
+                        Don't have an account? <a href="{% url 'register' %}" style="color: #6C5CE7; text-decoration: none; font-weight: 600;">Register here</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast styles and container -->
+<style>
+    .dw-toast-container {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        z-index: 9999;
+        pointer-events: none;
+    }
+
+    .dw-toast {
+        position: relative;
+        min-width: 280px;
+        max-width: 380px;
+        background: rgba(20, 20, 20, 0.92);
+        color: #fff;
+        border-radius: 10px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+        padding: 12px 14px 16px 14px;
+        transform: translateY(10px);
+        opacity: 0;
+        pointer-events: auto;
+        overflow: hidden;
+        backdrop-filter: blur(4px);
+        animation: dw-toast-in 220ms ease-out forwards;
+        font-family: 'Poppins', sans-serif;
+    }
+
+    .dw-toast.hide {
+        animation: dw-toast-out 180ms ease-in forwards;
+    }
+
+    @keyframes dw-toast-in {
+        from { opacity: 0; transform: translateY(10px) scale(0.98); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes dw-toast-out {
+        from { opacity: 1; transform: translateY(0) scale(1); }
+        to { opacity: 0; transform: translateY(6px) scale(0.98); }
+    }
+
+    .dw-toast .dw-title { font-weight: 600; margin-bottom: 2px; font-size: 14px; }
+    .dw-toast .dw-msg { font-size: 13px; line-height: 1.35; color: #eaeaea; }
+    .dw-toast.success { border-left: 4px solid #2ecc71; }
+    .dw-toast.error { border-left: 4px solid #e74c3c; }
+    .dw-toast.warning { border-left: 4px solid #f39c12; }
+    .dw-toast.info { border-left: 4px solid #3498db; }
+
+    .dw-toast .dw-progress {
+        position: absolute; left: 0; bottom: 0; height: 3px; width: 100%;
+        background: currentColor; transform-origin: left;
+        animation: dw-progress-shrink var(--dw-duration, 4000ms) linear forwards;
+        opacity: 0.9;
+    }
+    .dw-toast.success .dw-progress { color: #2ecc71; }
+    .dw-toast.error .dw-progress { color: #e74c3c; }
+    .dw-toast.warning .dw-progress { color: #f39c12; }
+    .dw-toast.info .dw-progress { color: #3498db; }
+
+    @keyframes dw-progress-shrink {
+        from { transform: scaleX(1); }
+        to { transform: scaleX(0); }
+    }
+
+    .dw-toast .dw-close {
+        position: absolute; top: 6px; right: 8px; background: transparent;
+        border: none; color: #ddd; cursor: pointer; font-size: 16px;
+        line-height: 1; padding: 2px 4px;
+    }
+    .dw-toast .dw-close:hover { color: #fff; }
+</style>
+
+<div class="dw-toast-container" id="dwToastContainer"></div>
+
+<script src="{% static 'js/crypto.js' %}"></script>
+<script>
+    function showToast(message, type = 'info', duration = 4000, title = null) {
+        try {
+            const container = document.getElementById('dwToastContainer');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `dw-toast ${type}`;
+            toast.style.setProperty('--dw-duration', `${duration}ms`);
+
+            toast.innerHTML = `
+                <button class="dw-close" aria-label="Close">×</button>
+                ${title ? `<div class="dw-title">${title}</div>` : ''}
+                <div class="dw-msg"></div>
+                <div class="dw-progress"></div>
+            `;
+            toast.querySelector('.dw-msg').textContent = message;
+
+            const autoHide = setTimeout(() => { toast.classList.add('hide'); }, duration);
+
+            toast.addEventListener('click', (e) => {
+                if (e.target.classList.contains('dw-close')) {
+                    clearTimeout(autoHide);
+                    toast.classList.add('hide');
+                }
+            });
+            toast.addEventListener('animationend', (e) => {
+                if (e.animationName === 'dw-toast-out') { toast.remove(); }
+            });
+            container.appendChild(toast);
+        } catch (err) {
+            console.error('Toast error:', err);
+        }
+    }
+
+    (function () {
+        const holder = document.getElementById('loginFlashMessages');
+        if (!holder) return;
+        holder.querySelectorAll('.msg').forEach(m => {
+            const level = (m.dataset.level || 'info').toLowerCase();
+            const text = m.dataset.text || '';
+            const map = { error: 'error', success: 'success', warning: 'warning', info: 'info', debug: 'info' };
+            showToast(text, map[level] || 'info', 4500);
+        });
+        holder.remove();
+    })();
+
+    document.querySelector('form').addEventListener('submit', async function (event) {
+        event.preventDefault();
+        const username = this.username.value;
+        const password = this.password.value;
+        const submitButton = document.getElementById('loginBtn');
+        submitButton.disabled = true;
+        submitButton.textContent = 'LOGGING IN...';
+
+        try {
+            const response = await fetch(this.action, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: new URLSearchParams({ username, password })
+            });
+
+            if (response.redirected) {
+                console.log("Authentication successful. Loading encryption keys...");
+                let keysLoaded = false;
+                if (window.cryptoManager && typeof window.cryptoManager.loadKeys === 'function') {
+                    keysLoaded = await window.cryptoManager.loadKeys(password);
+                } else {
+                    console.warn("cryptoManager not found, skipping key load.");
+                    keysLoaded = true; // Fallback to allow login if crypto is disabled
+                }
+
+                if (keysLoaded) {
+                    window.location.href = response.url;
+                } else {
+                    showToast('Login succeeded, but failed to load encryption keys. Please try again.', 'warning', 5000);
+                    submitButton.disabled = false;
+                    submitButton.textContent = 'LOGIN';
+                }
+            } else {
+                showToast('Invalid username or password.', 'error', 4500);
+                submitButton.disabled = false;
+                submitButton.textContent = 'LOGIN';
+            }
+        } catch (error) {
+            showToast('A network error occurred.', 'error', 4500);
+            submitButton.disabled = false;
+            submitButton.textContent = 'LOGIN';
+        }
+    });
+</script>
+{% endblock %}

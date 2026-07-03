@@ -1,0 +1,41 @@
+# Environment files
+.env
+.env.*
+.envrc
+
+# Version control directories
+.svn/
+.git/
+.hg/
+CVS/
+
+# Configuration files
+config/
+settings/
+secrets/
+credentials/
+
+# Database configurations
+database.yml
+config/database.yml
+wp-config.php
+
+# SSL/Security files
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.cer
+
+# API keys and tokens
+**/api_keys/
+**/tokens/
+.secrets/
+
+# SVN specific exclusions
+**/.svn/pristine/
+**/.svn/tmp/
+**/.svn/entries
+**/.svn/format
+**/.svn/wc.db

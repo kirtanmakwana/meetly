@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Django
+db.sqlite3
+media/
+staticfiles/
+
+# Logs
+logs/
+
+# Secrets
+*.pem
+.env
+
+# VS Code
+.vscode/
+
+# Patch files (assuming they are temporary)
+patch_*.py
+refactor_*.py
+venv/

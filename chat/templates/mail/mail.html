@@ -1,0 +1,2047 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mail UI</title>
+  <link rel="stylesheet" href="{% static 'css/mail/mail.css' %}">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+
+<body>
+  <div class="outlook-app">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="avatar" id="userAvatar">{{ username|first|upper }}</div>
+        <div class="profile-info">
+          <div style="font-weight:600;">{{ username }}</div>
+        </div>
+      </div>
+      <button class="btn-primary" id="newMsgBtn">+ New message</button>
+      <nav>
+        <ul id="sidebar-nav">
+          <li data-folder="inbox" class="active"><i class="bi bi-inbox-fill"></i> Inbox <span class="count" id="inbox-count"></span></li>
+          <li data-folder="sent"><i class="bi bi-send-fill"></i> Sent</li>
+          <li data-folder="drafts"><i class="bi bi-file-earmark-text-fill"></i> Drafts</li>
+          <li data-folder="deleted"><i class="bi bi-trash-fill"></i> Trash</li>
+        </ul>
+      </nav>
+      <div style="margin-top:auto;display:flex;flex-direction:column;gap:10px;align-items:center;">
+        <div id="themeToggleGroup" style="display:flex;gap:8px;justify-content:center;width:90%;margin-bottom:8px;">
+          <button id="themeLight" class="theme-icon-btn" title="Light Mode"><i class="bi bi-sun"></i></button>
+          <button id="themeDark" class="theme-icon-btn" title="Dark Mode"><i class="bi bi-moon"></i></button>
+          <button id="themeBlue" class="theme-icon-btn" title="Blue Mode"><span style="display:inline-block;width:1.2em;height:1.2em;background:#1976d2;border-radius:4px;"></span></button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="top-bar" style="display:flex;align-items:center;gap:12px;padding:0 18px;height:60px;">
+        <div style="display:flex;align-items:center;gap:12px;width:auto;">
+          <input type="checkbox" id="selectAllEmails" style="accent-color:#1976d2;width:18px;height:18px;vertical-align:middle;margin:0;" />
+          <label for="selectAllEmails" style="vertical-align:middle;font-size:1em;line-height:1;display:inline-block;cursor:pointer;margin:0 0 0 4px;">Select All</label>
+          <button onclick="deleteSelected()" class="btn-primary" style="margin:0 0 0 12px;"><i class="bi bi-trash"></i> Delete</button>
+        </div>
+        <input type="text" id="searchInput" placeholder="Search mail..." style="width:240px;background:#f5f7fa;border:1px solid #e3eaf2;border-radius:8px;padding:7px 14px;font-size:1em;color:#222;box-shadow:0 1px 2px #0001;outline:none;margin-left:12px;" />
+        <div class="date-range" style="display:flex;align-items:center;gap:6px;margin-left:24px;">
+          <span style="color:#1976d2;font-weight:500;">From</span>
+          <input type="date" id="startDate" />
+          <span style="color:#1976d2;font-weight:500;">To</span>
+          <input type="date" id="endDate" />
+        </div>
+      </div>
+
+      <div class="content-area">
+        <div class="email-list" id="email-list"></div>
+
+        <section class="preview-pane" id="previewPane"></section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // CSRF token helper
+    function getCSRFToken() {
+      const name = 'csrftoken';
+      const cookieValue = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)')?.pop();
+      return cookieValue || '';
+    }
+
+    // Injected from Django context
+    const LOGGED_IN_USERNAME = "{{ username|escapejs }}";
+
+    // Sidebar navigation
+    const navItems = document.querySelectorAll('#sidebar-nav li');
+    navItems.forEach(item => {
+      item.addEventListener('click', () => {
+        document.querySelector('#sidebar-nav .active')?.classList.remove('active');
+        item.classList.add('active');
+        renderEmails(item.dataset.folder);
+      });
+    });
+
+    // Render emails for a given folder
+    async function renderEmails(folder, newestFirst = false) {
+      const emailList = document.getElementById('email-list');
+      emailList.innerHTML = '<p>Loading...</p>';
+      let url = '';
+      if (folder === 'inbox') url = '/mail/api/inbox/';
+      else if (folder === 'sent') url = '/mail/api/sent/';
+      else if (folder === 'drafts') url = '/mail/api/drafts/';
+      else if (folder === 'deleted' || folder === 'trash') url = '/mail/api/trash/';
+      else return;
+      
+      // Add date filtering parameters
+      const startDate = document.getElementById('startDate').value;
+      const endDate = document.getElementById('endDate').value;
+      const params = new URLSearchParams();
+      if (startDate) params.append('date_from', startDate);
+      if (endDate) params.append('date_to', endDate);
+      
+      const fullUrl = url + (params.toString() ? '?' + params.toString() : '');
+      
+      const resp = await fetch(fullUrl);
+      const data = await resp.json();
+      emailList.innerHTML = '';
+      let emails = data.emails;
+      if (newestFirst) emails = emails.slice().reverse();
+      if (!emails.length) {
+        emailList.innerHTML = '<p style="padding: 15px;">No emails in this folder.</p>';
+        return;
+      }
+      emails.forEach((email, index) => {
+        const isInbox = folder === 'inbox';
+        const isSent = folder === 'sent';
+        const isUnread = isInbox && !email.is_read;
+        // For sent mail, sender is always 'Me'
+        const senderDisplay = isInbox ? email.sender : (isSent ? 'Me' : (email.sender === LOGGED_IN_USERNAME ? 'Me' : email.sender));
+        // For sent mail, show recipients as comma-separated list
+        const recipientDisplay = isSent ? (email.recipients && email.recipients.length ? email.recipients.join(', ') : '(No recipients)') : '';
+        const div = document.createElement('div');
+        div.className = 'email-card' + (isInbox ? (email.is_read ? ' read' : ' unread') : '');
+        div.innerHTML = `
+          <div class="email-item" data-index="${index}" data-id="${email.id}" style="display:flex;align-items:center;gap:12px;${!isInbox ? '' : ''}">
+            <input type="checkbox" class="email-checkbox" data-index="${index}" data-id="${email.id}" style="margin-right:8px;" />
+            <div class="avatar" style="width:36px;height:36px;font-size:1.1em;background:#e3f2fd;color:#1976d2;display:flex;align-items:center;justify-content:center;">${(senderDisplay || 'U').charAt(0).toUpperCase()}</div>
+            <div class="email-content" style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <strong style="font-size:1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;font-weight:${isInbox && !email.is_read ? 'bold' : 'normal'};">${senderDisplay}</strong>
+                ${isSent ? `<span style='color:#888;font-size:0.95em;margin-left:8px;'>to ${recipientDisplay}</span>` : ''}
+                ${isUnread ? '<span style="width:8px;height:8px;background:#1976d2;border-radius:50%;display:inline-block;"></span>' : ''}
+              </div>
+              <div style="font-size:0.97em;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;font-weight:${isInbox && !email.is_read ? 'bold' : 'normal'};">${email.subject}</div>
+              <div style="font-size:0.93em;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;">${email.body ? email.body.replace(/<[^>]+>/g, '').slice(0, 40) : ''}</div>
+            </div>
+            <div style="font-size:0.93em;color:#888;text-align:right;min-width:70px;">${email.sent_at ? new Date(email.sent_at).toLocaleDateString() : ''}</div>
+          </div>
+        `;
+        if (!isInbox) {
+          div.classList.remove('unread');
+          div.classList.remove('read');
+        }
+        emailList.appendChild(div);
+        div.querySelector('.email-content').addEventListener('click', () => {
+          if (folder === 'drafts') {
+            editDraft(email);
+          } else {
+            renderPreview(email, folder);
+          }
+        });
+      });
+    }
+
+    // Polling for thread updates
+    let threadPollingInterval = null;
+    let lastThreadId = null;
+
+    function startThreadPolling(emailId) {
+      if (threadPollingInterval) clearInterval(threadPollingInterval);
+      loadThreadedReplies(emailId); // Initial load
+      threadPollingInterval = setInterval(() => {
+        loadThreadedReplies(emailId);
+      }, 5000); // Poll every 5 seconds
+      lastThreadId = emailId;
+    }
+
+    function stopThreadPolling() {
+      if (threadPollingInterval) clearInterval(threadPollingInterval);
+      threadPollingInterval = null;
+      lastThreadId = null;
+    }
+
+    // Render email preview
+    function renderPreview(email, folder) {
+      const previewPane = document.getElementById('previewPane');
+      
+      // Determine reply targets based on folder
+      let replyTargets = [];
+      let replyLabel = '';
+      const isSent = folder === 'sent';
+      // For sent mail, sender is 'Me', show recipients
+      const senderDisplay = isSent ? 'Me' : (email.sender || 'Unknown');
+      const recipientDisplay = isSent ? (email.recipients && email.recipients.length ? email.recipients.join(', ') : '(No recipients)') : '';
+      
+      if (isSent) {
+        replyTargets = email.recipients ? email.recipients : [];
+        replyLabel = `Reply to: ${replyTargets.join(', ')}`;
+      } else {
+        replyTargets = [email.sender];
+        replyLabel = `Reply to: ${email.sender}`;
+      }
+      
+      previewPane.innerHTML = `
+        <div class="preview-card" style="background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); padding: 32px; width: 100%; margin: 0; border: 1px solid #e1e5e9;">
+          <div class="email-header" style="margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #e1e5e9;">
+            <div class="subject-line" style="font-weight: 600; font-size: 1.4rem; margin-bottom: 12px; color: #202124;">${email.subject || 'No Subject'}</div>
+            <div class="sender-info" style="display: flex; align-items: center; margin-bottom: 8px;">
+              <div class="sender-avatar" style="width: 40px; height: 40px; border-radius: 50%; background: #1976d2; display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; margin-right: 12px;">
+                ${(senderDisplay || 'U').charAt(0).toUpperCase()}
+              </div>
+              <div class="sender-details">
+                <div style="font-weight: 600; font-size: 1rem; color: #202124;">
+                  ${senderDisplay}
+                  ${isSent ? `<span style='font-weight:400;color:#5f6368;font-size:0.9rem;'>to ${recipientDisplay}</span>` : ''}
+                </div>
+                <div style="color: #5f6368; font-size: 0.9rem;">
+                  ${email.sent_at ? new Date(email.sent_at).toLocaleString() : ''}
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <div class="email-body" style="margin-bottom: 24px; line-height: 1.6; font-size: 1rem; color: #202124;">
+            ${email.body || ''}
+          </div>
+          
+          ${email.attachments ? `
+            <div class="attachment-section" style="margin-bottom: 20px; padding: 12px; background: #f8f9fa; border-radius: 8px; border: 1px solid #e1e5e9;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 1.2rem;">📎</span>
+                <a href="${email.attachments}" target="_blank" style="color: #1976d2; text-decoration: none; font-weight: 500;">
+                  Download Attachment
+                </a>
+              </div>
+            </div>
+          ` : ''}
+          
+          <div class="email-actions" style="display: flex; gap: 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid #e1e5e9;">
+            <button class="reply-btn" data-email-id="${email.id}" data-sender="${email.sender}" data-recipients="${JSON.stringify(email.recipients || []).replace(/"/g, '&quot;')}" data-cc="${JSON.stringify(email.cc || []).replace(/"/g, '&quot;')}" data-bcc="${JSON.stringify(email.bcc || []).replace(/"/g, '&quot;')}" data-folder="${folder}"
+                    style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; background: #f8f9fa; border: 1px solid #dadce0; border-radius: 20px; color: #3c4043; font-weight: 500; cursor: pointer; transition: all 0.2s;">
+              <span style="font-size: 1.1rem;">↵</span>
+              Reply
+            </button>
+            <button class="reply-all-btn" data-email-id="${email.id}" data-sender="${email.sender}" data-recipients="${JSON.stringify(email.recipients || []).replace(/"/g, '&quot;')}" data-cc="${JSON.stringify(email.cc || []).replace(/"/g, '&quot;')}" data-bcc="${JSON.stringify(email.bcc || []).replace(/"/g, '&quot;')}" data-folder="${folder}"
+                    style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; background: #f8f9fa; border: 1px solid #dadce0; border-radius: 20px; color: #3c4043; font-weight: 500; cursor: pointer; transition: all 0.2s;">
+              <span style="font-size: 1.1rem;">⮑</span>
+              Reply All
+            </button>
+            <button class="forward-btn" onclick="showForwardBox('${email.id}')" 
+                    style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; background: #f8f9fa; border: 1px solid #dadce0; border-radius: 20px; color: #3c4043; font-weight: 500; cursor: pointer; transition: all 0.2s;">
+              <span style="font-size: 1.1rem;">→</span>
+              Forward
+            </button>
+          </div>
+          
+          <div id="replyBoxContainer" style="margin-top: 24px;"></div>
+          <div id="threadedReplies" style="margin-top: 24px;"></div>
+        </div>
+      `;
+      
+      // Add hover effects
+      const actionButtons = previewPane.querySelectorAll('.reply-btn, .forward-btn');
+      actionButtons.forEach(btn => {
+        btn.addEventListener('mouseenter', () => {
+          btn.style.backgroundColor = '#e8f0fe';
+          btn.style.borderColor = '#1976d2';
+        });
+        btn.addEventListener('mouseleave', () => {
+          btn.style.backgroundColor = '#f8f9fa';
+          btn.style.borderColor = '#dadce0';
+        });
+      });
+      
+      // Add click event listener for reply button
+      const replyBtn = previewPane.querySelector('.reply-btn');
+      if (replyBtn) {
+        replyBtn.addEventListener('click', () => {
+          const emailId = replyBtn.getAttribute('data-email-id');
+          const sender = replyBtn.getAttribute('data-sender');
+          const recipientsStr = replyBtn.getAttribute('data-recipients');
+          const ccStr = replyBtn.getAttribute('data-cc');
+          const bccStr = replyBtn.getAttribute('data-bcc');
+          const folder = replyBtn.getAttribute('data-folder');
+          
+          let recipients = [];
+          let cc = [];
+          let bcc = [];
+          try {
+            recipients = JSON.parse(recipientsStr);
+            cc = JSON.parse(ccStr);
+            bcc = JSON.parse(bccStr);
+          } catch (e) {
+            console.error('Error parsing recipients:', e);
+            recipients = [];
+            cc = [];
+            bcc = [];
+          }
+          
+          showReplyBox(emailId, sender, recipients, folder, cc, bcc);
+        });
+      }
+      
+      // Add event listener for Reply All button
+      const replyAllBtn = previewPane.querySelector('.reply-all-btn');
+      if (replyAllBtn) {
+        replyAllBtn.addEventListener('click', () => {
+          const emailId = replyAllBtn.getAttribute('data-email-id');
+          const sender = replyAllBtn.getAttribute('data-sender');
+          const recipients = JSON.parse(replyAllBtn.getAttribute('data-recipients') || '[]');
+          const cc = JSON.parse(replyAllBtn.getAttribute('data-cc') || '[]');
+          const bcc = JSON.parse(replyAllBtn.getAttribute('data-bcc') || '[]');
+          let allRecipients;
+          let isBccReplyAll = false;
+          if (bcc.includes(LOGGED_IN_USERNAME)) {
+            // If user is in BCC, Reply All = sender + all To + CC + BCC (excluding self)
+            allRecipients = [sender, ...recipients, ...cc, ...bcc].filter(u => u && u !== LOGGED_IN_USERNAME);
+            isBccReplyAll = true;
+            window._bccReplyAll = true;
+            window._bccReplyAllRecipients = allRecipients;
+          } else {
+            // To: sender, CC: all To and CC except self
+            const ccList = [...recipients, ...cc].filter(u => u !== LOGGED_IN_USERNAME && u !== sender);
+            allRecipients = ccList;
+            window._bccReplyAll = false;
+            window._bccReplyAllRecipients = null;
+          }
+          showReplyBox(emailId, sender, allRecipients, 'inbox', cc, bcc);
+        });
+      }
+      
+      loadThreadedReplies(email.id);
+      // Start polling for thread updates
+      startThreadPolling(email.id);
+      
+      markEmailRead(email.id).then(() => {
+        const card = document.querySelector(`.email-item[data-id="${email.id}"]`)?.closest('.email-card');
+        if (card) {
+          card.classList.remove('unread');
+          card.classList.add('read');
+        }
+      });
+    }
+
+    // Stop polling when preview pane is closed
+    function closePreviewPane() {
+      document.getElementById('previewPane').innerHTML = '';
+      stopThreadPolling();
+    }
+
+    let isReplyBoxActive = false;
+
+    function showReplyBox(emailId, sender, recipients, folder = 'inbox', cc = [], bcc = []) {
+      const replyBoxContainer = document.getElementById('replyBoxContainer');
+      
+      // Determine who we're replying to
+      let replyTo = '';
+      let actualRecipients = [];
+      
+      if (folder === 'sent') {
+        // For sent emails, reply to the original recipients
+        if (Array.isArray(recipients)) {
+          actualRecipients = recipients;
+        } else if (recipients && typeof recipients === 'string') {
+          // Handle case where recipients is a string (comma-separated)
+          actualRecipients = recipients.split(',').map(r => r.trim()).filter(r => r);
+        } else {
+          actualRecipients = [];
+        }
+        replyTo = actualRecipients.join(', ');
+      } else {
+        // For inbox emails, reply to the sender
+        actualRecipients = [sender];
+        replyTo = sender;
+      }
+      
+      // Store for sendReply function
+      window._replyRecipients = actualRecipients;
+      window._replyFolder = folder;
+      window._originalEmailId = emailId;
+      
+      // Fallback if no recipients are found
+      if (actualRecipients.length === 0 && folder === 'sent') {
+        console.warn('No recipients found for sent email, using sender as fallback');
+        actualRecipients = [sender];
+        replyTo = sender;
+      }
+      
+      // Ensure we have someone to reply to
+      if (actualRecipients.length === 0) {
+        alert('Cannot determine who to reply to. Please try again.');
+        return;
+      }
+      
+      replyBoxContainer.innerHTML = `
+        <div class="reply-box" style="background: #fff; border: 1px solid #e1e5e9; border-radius: 8px; margin-top: 20px; overflow: hidden;">
+          <div class="reply-header" style="background: #f8f9fa; padding: 12px 16px; border-bottom: 1px solid #e1e5e9; display: flex; justify-content: between; align-items: center;">
+            <div style="font-weight: 500; color: #3c4043;">
+              <span style="margin-right: 8px;">↵</span>
+              Reply to ${replyTo}
+            </div>
+            <button onclick="hideReplyBox()" style="background: none; border: none; font-size: 1.2rem; color: #5f6368; cursor: pointer; padding: 4px;">×</button>
+          </div>
+          
+          <div class="reply-compose" style="padding: 16px;">
+            <div class="reply-to-field" style="margin-bottom: 12px; padding: 8px 12px; background: #f8f9fa; border-radius: 4px; font-size: 0.9rem; color: #5f6368;">
+              To: <span style="color: #1976d2; font-weight: 500;">${replyTo}</span>
+            </div>
+            
+            <div class="reply-toolbar" style="margin-bottom: 12px; padding: 8px 0; border-bottom: 1px solid #e1e5e9;">
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="toolbar-btn" onclick="execCmd('bold', null, 'replyEditor')" style="padding: 6px 10px; border: 1px solid #dadce0; background: #fff; border-radius: 4px; cursor: pointer;">
+                  <b>B</b>
+                </button>
+                <button type="button" class="toolbar-btn" onclick="execCmd('italic', null, 'replyEditor')" style="padding: 6px 10px; border: 1px solid #dadce0; background: #fff; border-radius: 4px; cursor: pointer;">
+                  <i>I</i>
+                </button>
+                <button type="button" class="toolbar-btn" onclick="execCmd('underline', null, 'replyEditor')" style="padding: 6px 10px; border: 1px solid #dadce0; background: #fff; border-radius: 4px; cursor: pointer;">
+                  <u>U</u>
+                </button>
+                <button type="button" class="toolbar-btn" onclick="execCmd('insertUnorderedList', null, 'replyEditor')" style="padding: 6px 10px; border: 1px solid #dadce0; background: #fff; border-radius: 4px; cursor: pointer;">
+                  • List
+                </button>
+                <button type="button" class="toolbar-btn" onclick="insertLink('replyEditor')" style="padding: 6px 10px; border: 1px solid #dadce0; background: #fff; border-radius: 4px; cursor: pointer;">
+                  🔗 Link
+                </button>
+                <button type="button" class="toolbar-btn" onclick="showEmojiPicker(event, 'replyEditor')" style="padding: 6px 10px; border: 1px solid #dadce0; background: #fff; border-radius: 4px; cursor: pointer;">
+                  😊
+                </button>
+              </div>
+            </div>
+            
+            <div id="replyEditor" contenteditable="true" 
+                 style="min-height: 120px; max-height: 300px; overflow-y: auto; border: 1px solid #dadce0; border-radius: 6px; padding: 12px; background: white; font-size: 14px; line-height: 1.4; outline: none;"
+                 placeholder="Type your reply..."></div>
+            
+            <div class="attachment-section" style="margin: 12px 0;">
+              <input type="file" id="replyAttachment" style="display: none;" />
+              <button onclick="document.getElementById('replyAttachment').click()" 
+                      style="display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: #f8f9fa; border: 1px solid #dadce0; border-radius: 4px; color: #3c4043; cursor: pointer;">
+                📎 Attach file
+              </button>
+              <div id="replyAttachmentPreview" style="margin-top: 8px; font-size: 0.9rem; color: #5f6368;"></div>
+            </div>
+            
+            <div class="reply-actions" style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 1px solid #e1e5e9;">
+              <div style="display: flex; gap: 12px;">
+                <button class="send-reply-btn" onclick="sendReply('${emailId}')" 
+                        style="background: #1976d2; color: white; border: none; padding: 10px 24px; border-radius: 20px; font-weight: 500; cursor: pointer; transition: background 0.2s;">
+                  Send
+                </button>
+                <button onclick="hideReplyBox()" 
+                        style="background: #f8f9fa; color: #3c4043; border: 1px solid #dadce0; padding: 10px 20px; border-radius: 20px; font-weight: 500; cursor: pointer;">
+                  Cancel
+                </button>
+              </div>
+              <div style="font-size: 0.8rem; color: #5f6368;">
+                Press Ctrl+Enter to send
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      // Add event listeners
+      const replyEditor = document.getElementById('replyEditor');
+      const sendBtn = replyBoxContainer.querySelector('.send-reply-btn');
+      
+      // Focus on editor
+      setTimeout(() => replyEditor.focus(), 100);
+      
+      // Keyboard shortcuts
+      replyEditor.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.key === 'Enter') {
+          sendReply(emailId);
+        }
+      });
+      
+      // Hover effects for send button
+      sendBtn.addEventListener('mouseenter', () => {
+        sendBtn.style.background = '#1565c0';
+      });
+      sendBtn.addEventListener('mouseleave', () => {
+        sendBtn.style.background = '#1976d2';
+      });
+      
+      // Attachment preview
+
+      // Attachment preview and validation
+      const attachmentInput = document.getElementById('replyAttachment');
+      const attachmentPreview = document.getElementById('replyAttachmentPreview');
+      
+      attachmentInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            const file = e.target.files[0];
+            const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+            const ALLOWED_EXTENSIONS = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.txt', '.jpg', '.jpeg', '.png'];
+            const fileName = file.name || '';
+            const fileExtension = fileName.lastIndexOf('.') > 0 ? ('.' + fileName.split('.').pop()).toLowerCase() : '';
+            const isAllowedType = ALLOWED_EXTENSIONS.includes(fileExtension);
+            const isAllowedSize = file.size <= MAX_FILE_SIZE;
+
+            if (isAllowedType && isAllowedSize) {
+                attachmentPreview.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #e8f0fe; border-radius: 4px;">
+                    <span>📄</span>
+                    <span style="flex: 1;">${file.name}</span>
+                    <button onclick="clearReplyAttachment()" style="background: none; border: none; color: #1976d2; cursor: pointer;">Remove</button>
+                    </div>
+                `;
+            } else {
+                let reason = '';
+                if (!isAllowedSize) {
+                    reason = `exceeds the 10MB size limit`;
+                } else {
+                    reason = `has an unsupported file format`;
+                }
+                alert(`The file "${fileName}" could not be attached because it ${reason}.\n\nAllowed formats: PDF, Word, Excel, PowerPoint, text files, and JPG/PNG images.`);
+                // Clear the invalid file from the input
+                attachmentInput.value = '';
+                attachmentPreview.innerHTML = '';
+            }
+        } else {
+            attachmentPreview.innerHTML = '';
+        }
+      });
+      // const attachmentInput = document.getElementById('replyAttachment');
+      // const attachmentPreview = document.getElementById('replyAttachmentPreview');
+      
+      // attachmentInput.addEventListener('change', (e) => {
+      //   if (e.target.files.length > 0) {
+      //     const file = e.target.files[0];
+      //     attachmentPreview.innerHTML = `
+      //       <div style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #e8f0fe; border-radius: 4px;">
+      //         <span>📄</span>
+      //         <span style="flex: 1;">${file.name}</span>
+      //         <button onclick="clearReplyAttachment()" style="background: none; border: none; color: #1976d2; cursor: pointer;">Remove</button>
+      //       </div>
+      //     `;
+      //   } else {
+      //     attachmentPreview.innerHTML = '';
+      //   }
+      // });
+    }
+    
+    function hideReplyBox() {
+      document.getElementById('replyBoxContainer').innerHTML = '';
+    }
+    
+    function clearReplyAttachment() {
+      document.getElementById('replyAttachment').value = '';
+      document.getElementById('replyAttachmentPreview').innerHTML = '';
+    }
+    
+    function insertLink(editorId) {
+      const editor = document.getElementById(editorId);
+      const selection = window.getSelection();
+      if (!selection.rangeCount) return;
+      
+      const url = prompt('Enter the link URL:', 'https://');
+      if (url) {
+        const range = selection.getRangeAt(0);
+        const selectedText = range.toString() || url;
+        const a = document.createElement('a');
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = selectedText;
+        a.style.color = '#1976d2';
+        
+        range.deleteContents();
+        range.insertNode(a);
+        range.collapse(false);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    }
+
+    async function sendReply(emailId) {
+      const text = document.getElementById('replyEditor').innerHTML.trim();
+      const attachmentInput = document.getElementById('replyAttachment');
+      const file = attachmentInput && attachmentInput.files.length > 0 ? attachmentInput.files[0] : null;
+      
+      if (!text || text === '<br>' || text === '<div><br></div>' || text === '') {
+        alert('Reply cannot be empty.');
+        return;
+      }
+      
+      // Get stored reply information
+      const recipients = window._replyRecipients;
+      const folder = window._replyFolder;
+      const isBccReplyAll = window._bccReplyAll;
+      const bccReplyAllRecipients = window._bccReplyAllRecipients;
+      
+      // Show sending indicator
+      const sendBtn = document.querySelector('.send-reply-btn');
+      const originalText = sendBtn.textContent;
+      sendBtn.textContent = 'Sending...';
+      sendBtn.disabled = true;
+      
+      try {
+        let resp;
+        if (file) {
+          const formData = new FormData();
+          formData.append('email_id', emailId);
+          formData.append('text', text);
+          formData.append('attachment', file);
+          if (isBccReplyAll && bccReplyAllRecipients) {
+            formData.append('bcc_reply_all', 'true');
+            bccReplyAllRecipients.forEach(r => formData.append('all_recipients', r));
+          }
+          resp = await fetch(`/mail/api/reply/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCSRFToken() },
+            body: formData
+          });
+        } else {
+          const bodyData = { 
+            email_id: emailId, 
+            text: text 
+          };
+          if (isBccReplyAll && bccReplyAllRecipients) {
+            bodyData.bcc_reply_all = true;
+            bodyData.all_recipients = bccReplyAllRecipients;
+          }
+          resp = await fetch(`/mail/api/reply/`, {
+            method: 'POST',
+            headers: { 
+              'X-CSRFToken': getCSRFToken(), 
+              'Content-Type': 'application/json' 
+            },
+            body: JSON.stringify(bodyData)
+          });
+        }
+        
+        if (resp.ok) {
+          const data = await resp.json();
+          // Success feedback
+          showSuccessMessage('Reply sent successfully!');
+          
+          // Clear reply box
+          hideReplyBox();
+          
+          // Reload threaded replies to show the new reply
+          loadThreadedReplies(emailId);
+          
+        } else {
+          const errorData = await resp.json();
+          throw new Error(errorData.error || 'Failed to send reply');
+        }
+        
+      } catch (error) {
+        console.error('Error sending reply:', error);
+        alert('Failed to send reply: ' + error.message);
+        
+        // Restore send button
+        sendBtn.textContent = originalText;
+        sendBtn.disabled = false;
+      }
+    }
+    
+    function showSuccessMessage(message) {
+      const successDiv = document.createElement('div');
+      successDiv.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: #4caf50;
+        color: white;
+        padding: 12px 24px;
+        border-radius: 4px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        z-index: 1000;
+        font-weight: 500;
+      `;
+      successDiv.textContent = message;
+      document.body.appendChild(successDiv);
+      
+      setTimeout(() => {
+        successDiv.remove();
+      }, 3000);
+    }
+
+    // Store the current thread root id globally
+    let currentThreadRootId = null;
+
+    // Build a tree from the flat thread array
+    function buildThreadTree(thread) {
+      const map = {};
+      thread.forEach(email => {
+        email.children = [];
+        map[email.id] = email;
+      });
+      let roots = [];
+      thread.forEach(email => {
+        if (email.parent && map[email.parent]) {
+          map[email.parent].children.push(email);
+        } else {
+          roots.push(email);
+        }
+      });
+      return roots;
+    }
+
+    // Render the tree recursively
+    function renderThreadTree(emails, container, level = 0) {
+      emails.forEach(email => {
+        const msgElement = document.createElement('div');
+        msgElement.style.cssText = `
+          margin: 12px 0 12px ${level * 32}px;
+          padding: 16px;
+          background: #fff;
+          border: 1px solid #e1e5e9;
+          border-radius: 8px;
+          border-left: 3px solid ${level === 0 ? '#43a047' : '#1976d2'};
+          box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+          position: relative;
+        `;
+        msgElement.innerHTML = `
+          <div class="reply-header" style="display: flex; align-items: center; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #f1f3f4;">
+            <div class="reply-avatar" style="width: 32px; height: 32px; border-radius: 50%; background: #1976d2; display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; margin-right: 12px; font-size: 0.9rem;">
+              ${email.sender.charAt(0).toUpperCase()}
+            </div>
+            <div class="reply-info" style="flex: 1;">
+              <div style="font-weight: 600; color: #202124; font-size: 0.95rem;">
+                ${email.sender}
+                <span class="reply-label" style="background: #e8f0fe; color: #1976d2; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; margin-left: 8px; font-weight: 500;">
+                  ${email.folder}
+                </span>
+              </div>
+              <div style="color: #5f6368; font-size: 0.8rem;">
+                ${new Date(email.sent_at).toLocaleString()}
+              </div>
+              <div style="color: #5f6368; font-size: 0.8rem;">
+                To: ${email.recipients.join(', ')}
+              </div>
+              ${email.cc && email.cc.length ? `<div style="color: #5f6368; font-size: 0.9rem;">CC: ${email.cc.join(', ')}</div>` : ''}
+              ${LOGGED_IN_USERNAME === email.sender ? `<div style="color: #5f6368; font-size: 0.9rem;">BCC: ${email.bcc && email.bcc.length ? email.bcc.join(', ') : ''}</div>` : ''}
+              <div style="color: #5f6368; font-size: 0.8rem;">
+                Subject: ${email.subject}
+              </div>
+            </div>
+          </div>
+          <div class="reply-content" style="color: #202124; line-height: 1.5; font-size: 0.95rem; margin-bottom: 12px;">
+            ${email.body}
+          </div>
+          ${email.attachments ? `
+            <div class="reply-attachment" style="margin-top: 12px; padding: 8px 12px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e1e5e9;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 1.1rem;">📎</span>
+                <a href="${email.attachments}" target="_blank" style="color: #1976d2; text-decoration: none; font-weight: 500; font-size: 0.9rem;">
+                  Download Attachment
+                </a>
+              </div>
+            </div>
+          ` : ''}
+          <button class="reply-btn-thread" data-email-id="${email.id}" style="margin-top: 8px; background: #f8f9fa; border: 1px solid #dadce0; border-radius: 20px; color: #3c4043; font-weight: 500; cursor: pointer; padding: 6px 16px; transition: all 0.2s;">
+            <span style="font-size: 1.1rem;">↵</span> Reply
+          </button>
+          <div class="reply-box-thread" id="replyBoxThread-${email.id}"></div>
+        `;
+        container.appendChild(msgElement);
+        msgElement.querySelector('.reply-btn-thread').addEventListener('click', function() {
+          showReplyBoxThread(email.id, email.sender, email.recipients, email.folder);
+        });
+        if (email.children && email.children.length > 0) {
+          renderThreadTree(email.children, container, level + 1);
+        }
+      });
+    }
+
+    // Update loadThreadedReplies to use the tree rendering
+    async function loadThreadedReplies(emailId, forceRootId = null) {
+      const threadId = forceRootId || emailId;
+      try {
+        const resp = await fetch(`/mail/api/thread/${threadId}/`);
+        const data = await resp.json();
+        const threadDiv = document.getElementById('threadedReplies');
+        threadDiv.innerHTML = '';
+        if (data.thread && data.thread.length > 0) {
+          currentThreadRootId = data.thread[0].id; // Store root id
+          const threadTree = buildThreadTree(data.thread);
+          renderThreadTree(threadTree, threadDiv, 0);
+        }
+      } catch (error) {
+        console.error('Error loading threaded replies:', error);
+        document.getElementById('threadedReplies').innerHTML = `
+          <div style="color: #d93025; padding: 12px; background: #fce8e6; border-radius: 4px; margin: 12px 0;">
+            Failed to load thread. Please try again.
+          </div>
+        `;
+      }
+    }
+
+    // Show reply box for a specific thread message
+    function showReplyBoxThread(emailId, sender, recipients, folder = 'inbox') {
+      isReplyBoxActive = true;
+      stopThreadPolling(); // Pause polling while typing
+      // Remove any open reply boxes
+      document.querySelectorAll('.reply-box-thread').forEach(el => el.innerHTML = '');
+      const replyBoxContainer = document.getElementById(`replyBoxThread-${emailId}`);
+      let replyTo = '';
+      let actualRecipients = [];
+      if (folder === 'sent') {
+        actualRecipients = recipients;
+        replyTo = actualRecipients.join(', ');
+      } else {
+        actualRecipients = [sender];
+        replyTo = sender;
+      }
+      window._replyRecipients = actualRecipients;
+      window._replyFolder = folder;
+      window._originalEmailId = emailId;
+      if (actualRecipients.length === 0 && folder === 'sent') {
+        actualRecipients = [sender];
+        replyTo = sender;
+      }
+      if (actualRecipients.length === 0) {
+        alert('Cannot determine who to reply to. Please try again.');
+        return;
+      }
+      replyBoxContainer.innerHTML = `
+        <div class="reply-box" style="background: #fff; border: 1px solid #e1e5e9; border-radius: 8px; margin-top: 20px; overflow: hidden;">
+          <div class="reply-header" style="background: #f8f9fa; padding: 12px 16px; border-bottom: 1px solid #e1e5e9; display: flex; justify-content: between; align-items: center;">
+            <div style="font-weight: 500; color: #3c4043;">
+              <span style="margin-right: 8px;">↵</span>
+              Reply to ${replyTo}
+            </div>
+            <button onclick="hideReplyBoxThread(${emailId})" style="background: none; border: none; font-size: 1.2rem; color: #5f6368; cursor: pointer; padding: 4px;">×</button>
+          </div>
+          <div class="reply-compose" style="padding: 16px;">
+            <div class="reply-to-field" style="margin-bottom: 12px; padding: 8px 12px; background: #f8f9fa; border-radius: 4px; font-size: 0.9rem; color: #5f6368;">
+              To: <span style="color: #1976d2; font-weight: 500;">${replyTo}</span>
+            </div>
+            <div class="replyEditorThread" id="replyEditorThread-${emailId}" contenteditable="true" style="min-height: 80px; max-height: 200px; overflow-y: auto; border: 1px solid #dadce0; border-radius: 6px; padding: 12px; background: white; font-size: 14px; line-height: 1.4; outline: none;" placeholder="Type your reply..."></div>
+            <div class="attachment-section" style="margin: 12px 0;">
+              <input type="file" id="replyAttachmentThread-${emailId}" style="display: none;" />
+              <button onclick="document.getElementById('replyAttachmentThread-${emailId}').click()" style="display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: #f8f9fa; border: 1px solid #dadce0; border-radius: 4px; color: #3c4043; cursor: pointer;">📎 Attach file</button>
+              <div id="replyAttachmentPreviewThread-${emailId}" style="margin-top: 8px; font-size: 0.9rem; color: #5f6368;"></div>
+            </div>
+            <div class="reply-actions" style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 1px solid #e1e5e9;">
+              <div style="display: flex; gap: 12px;">
+                <button class="send-reply-btn-thread" onclick="sendReplyThread('${emailId}')" style="background: #1976d2; color: white; border: none; padding: 10px 24px; border-radius: 20px; font-weight: 500; cursor: pointer; transition: background 0.2s;">Send</button>
+                <button onclick="hideReplyBoxThread(${emailId})" style="background: #f8f9fa; color: #3c4043; border: 1px solid #dadce0; padding: 10px 20px; border-radius: 20px; font-weight: 500; cursor: pointer;">Cancel</button>
+              </div>
+              <div style="font-size: 0.8rem; color: #5f6368;">Press Ctrl+Enter to send</div>
+            </div>
+          </div>
+        </div>
+      `;
+      // Keyboard shortcuts
+      const replyEditor = document.getElementById(`replyEditorThread-${emailId}`);
+      replyEditor.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.key === 'Enter') {
+          sendReplyThread(emailId);
+        }
+      });
+      // Attachment preview
+
+      // Attachment preview and validation
+      const attachmentInput = document.getElementById(`replyAttachmentThread-${emailId}`);
+      const attachmentPreview = document.getElementById(`replyAttachmentPreviewThread-${emailId}`);
+      attachmentInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+          const file = e.target.files[0];
+            const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+            const ALLOWED_EXTENSIONS = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.txt', '.jpg', '.jpeg', '.png'];
+            const fileName = file.name || '';
+            const fileExtension = fileName.lastIndexOf('.') > 0 ? ('.' + fileName.split('.').pop()).toLowerCase() : '';
+            const isAllowedType = ALLOWED_EXTENSIONS.includes(fileExtension);
+            const isAllowedSize = file.size <= MAX_FILE_SIZE;
+
+            if (isAllowedType && isAllowedSize) {
+                attachmentPreview.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #e8f0fe; border-radius: 4px;">
+                    <span>📄</span>
+                    <span style="flex: 1;">${file.name}</span>
+                    <button onclick="clearReplyAttachmentThread(${emailId})" style="background: none; border: none; color: #1976d2; cursor: pointer;">Remove</button>
+                    </div>
+                `;
+            } else {
+                let reason = '';
+                if (!isAllowedSize) {
+                    reason = `exceeds the 10MB size limit`;
+                } else {
+                    reason = `has an unsupported file format`;
+                }
+                alert(`The file "${fileName}" could not be attached because it ${reason}.\n\nAllowed formats: PDF, Word, Excel, PowerPoint, text files, and JPG/PNG images.`);
+                // Clear the invalid file from the input
+                attachmentInput.value = '';
+                attachmentPreview.innerHTML = '';
+            }
+        } else {
+          attachmentPreview.innerHTML = '';
+        }
+      });
+      // const attachmentInput = document.getElementById(`replyAttachmentThread-${emailId}`);
+      // const attachmentPreview = document.getElementById(`replyAttachmentPreviewThread-${emailId}`);
+      // attachmentInput.addEventListener('change', (e) => {
+      //   if (e.target.files.length > 0) {
+      //     const file = e.target.files[0];
+      //     attachmentPreview.innerHTML = `
+      //       <div style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #e8f0fe; border-radius: 4px;">
+      //         <span>📄</span>
+      //         <span style="flex: 1;">${file.name}</span>
+      //         <button onclick="clearReplyAttachmentThread(${emailId})" style="background: none; border: none; color: #1976d2; cursor: pointer;">Remove</button>
+      //       </div>
+      //     `;
+      //   } else {
+      //     attachmentPreview.innerHTML = '';
+      //   }
+      // });
+    }
+    function hideReplyBoxThread(emailId) {
+      isReplyBoxActive = false;
+      document.getElementById(`replyBoxThread-${emailId}`).innerHTML = '';
+      // Resume polling if a thread is open
+      if (lastThreadId) startThreadPolling(lastThreadId);
+    }
+    function clearReplyAttachmentThread(emailId) {
+      document.getElementById(`replyAttachmentThread-${emailId}`).value = '';
+      document.getElementById(`replyAttachmentPreviewThread-${emailId}`).innerHTML = '';
+    }
+    async function sendReplyThread(emailId) {
+      const text = document.getElementById(`replyEditorThread-${emailId}`).innerHTML.trim();
+      const attachmentInput = document.getElementById(`replyAttachmentThread-${emailId}`);
+      const file = attachmentInput && attachmentInput.files.length > 0 ? attachmentInput.files[0] : null;
+      if (!text || text === '<br>' || text === '<div><br></div>' || text === '') {
+        alert('Reply cannot be empty.');
+        return;
+      }
+      const recipients = window._replyRecipients;
+      const folder = window._replyFolder;
+      const sendBtn = document.querySelector('.send-reply-btn-thread');
+      const originalText = sendBtn.textContent;
+      sendBtn.textContent = 'Sending...';
+      sendBtn.disabled = true;
+      try {
+        let resp;
+        if (file) {
+          const formData = new FormData();
+          formData.append('email_id', emailId);
+          formData.append('text', text);
+          formData.append('attachment', file);
+          resp = await fetch(`/mail/api/reply/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCSRFToken() },
+            body: formData
+          });
+        } else {
+          const bodyData = { email_id: emailId, text: text };
+          resp = await fetch(`/mail/api/reply/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCSRFToken(), 'Content-Type': 'application/json' },
+            body: JSON.stringify(bodyData)
+          });
+        }
+        if (resp.ok) {
+          const data = await resp.json();
+          showSuccessMessage('Reply sent successfully!');
+          hideReplyBoxThread(emailId);
+          isReplyBoxActive = false;
+          if (lastThreadId) startThreadPolling(lastThreadId);
+        } else {
+          const errorData = await resp.json();
+          throw new Error(errorData.error || 'Failed to send reply');
+        }
+      } catch (error) {
+        alert('Failed to send reply: ' + error.message);
+        sendBtn.textContent = originalText;
+        sendBtn.disabled = false;
+      }
+    }
+
+    // Compose new message
+    document.getElementById('newMsgBtn').addEventListener('click', showComposeUI);
+    function showComposeUI() {
+      const previewPane = document.getElementById('previewPane');
+      previewPane.innerHTML = `
+        <div class="compose-box" style="height: 100%; width: 100%; border-radius: 0; background: #fff; box-shadow: none; padding: 0; display: flex; flex-direction: column;">
+          <div class="compose-header" style="display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; border-bottom: 1px solid #eee; border-radius: 0; background: #f5f7fa;">
+            <h3 style="margin: 0; font-size: 1.3rem;">New Message</h3>
+            <button class="compose-close" id="closeCompose" style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">&times;</button>
+          </div>
+          <form id="composeForm" style="flex: 1; display: flex; flex-direction: column; padding: 24px; height: 100%;">
+            <div style="margin-bottom: 16px; display: flex; align-items: center; gap: 12px;">
+              <span style="font-weight: 500; min-width: 60px;">From:</span>
+              <span id="senderDisplay" class="email-chip gmail-chip" style="background: #e3f2fd; color: #1976d2; font-weight: 600;">${LOGGED_IN_USERNAME}</span>
+            </div>
+            <div style="margin-bottom: 16px;">
+              <span style="font-weight: 500;">To:</span>
+              <div id="toField" class="to-field" style="margin-left: 0; margin-top: 0; width: 100%;"></div>
+              <div id="suggestions" class="suggestions" style="display: none;"></div>
+              <span id="showCcBtn" style="color: #1976d2; cursor: pointer; margin-left: 10px; font-size: 0.95em;">Add CC</span>
+              <span id="showBccBtn" style="color: #1976d2; cursor: pointer; margin-left: 10px; font-size: 0.95em;">Add BCC</span>
+            </div>
+            <div id="ccContainer" style="margin-bottom: 16px; display: none;">
+              <span style="font-weight: 500;">CC:</span>
+              <div id="ccField" class="to-field" style="margin-left: 0; margin-top: 0; width: 100%;"></div>
+              <div id="ccSuggestions" class="suggestions" style="display: none;"></div>
+            </div>
+            <div id="bccContainer" style="margin-bottom: 16px; display: none;">
+              <span style="font-weight: 500;">BCC:</span>
+              <div id="bccField" class="to-field" style="margin-left: 0; margin-top: 0; width: 100%;"></div>
+              <div id="bccSuggestions" class="suggestions" style="display: none;"></div>
+            </div>
+            <div style="margin-bottom: 16px;">
+              <span style="font-weight: 500;">Subject:</span>
+              <input type="text" id="subject" required style="width: 100%; margin-bottom: 0;" />
+            </div>
+          <div class="toolbar" style="margin-bottom: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
+            <select id="fontSelector" style="padding: 4px 6px; border-radius: 4px;">
+              <option disabled selected>Font</option>
+              <option value="Arial">Arial</option>
+              <option value="Georgia">Georgia</option>
+              <option value="Courier New">Courier New</option>
+              <option value="Times New Roman">Times New Roman</option>
+              <option value="Verdana">Verdana</option>
+            </select>
+            <select id="fontSizeSelector" style="padding: 4px 6px; border-radius: 4px;">
+              <option disabled selected>Font Size</option>
+              <option value="12px">12px</option>
+              <option value="14px">14px</option>
+              <option value="16px">16px</option>
+              <option value="18px">18px</option>
+              <option value="20px">20px</option>
+              <option value="24px">24px</option>
+            </select>
+            <button type="button" class="tool_button" onclick="execCmd('bold', null, 'editor')"><b>B</b></button>
+            <button type="button" class="tool_button" onclick="execCmd('italic', null, 'editor')"><i>I</i></button>
+            <button type="button" class="tool_button" onclick="execCmd('underline', null, 'editor')"><u>U</u></button>
+            <button type="button" class="tool_button" onclick="execCmd('insertUnorderedList', null, 'editor')">• List</button>
+              <button type="button" class="tool_button" id="insertLinkBtn"><span style="font-size:1.1em;">🔗</span> Link</button>
+            <button type="button" class="tool_button" onclick="showEmojiPicker(event, 'editor')">😊</button>
+          </div>
+            <div style="margin-bottom: 16px; flex: 1; display: flex; flex-direction: column;">
+              <div id="editor" contenteditable="true" style="min-height: 120px; border: 1px solid #ccc; border-radius: 6px; padding: 10px; background: white; flex: 1;"></div>
+            </div>
+          <div class="attachment-row" id="dropArea" style="margin: 10px 0;">
+            <label for="attachments" class="attach-btn">📎 Attach files</label>
+            <input type="file" id="attachments" multiple hidden />
+            <p class="drop-text">or drag & drop files here</p>
+            <div id="fileList"></div>
+          </div>
+          <div class="compose-actions" style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; gap: 10px;">
+              <button type="submit" class="send-btn" style="background: #1976d2; color: white; border: none; padding: 12px 24px; border-radius: 6px; font-weight: 500; cursor: pointer;">Send</button>
+              <button type="button" class="draft-btn" id="saveDraftBtn" style="background: #f8f9fa; color: #1976d2; border: 2px solid #1976d2; padding: 10px 20px; border-radius: 6px; font-weight: 500; cursor: pointer;">💾 Save as Draft</button>
+              <button type="button" class="discard-btn" id="discardBtn" style="background: #f44336; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 500; cursor: pointer;">Discard</button>
+            </div>
+            <div style="font-size: 0.9rem; color: #5f6368;">
+              Auto-saving enabled • Ctrl+S to save draft
+            </div>
+          </div>
+        </form>
+        </div>
+      `;
+      document.getElementById('closeCompose').onclick = () => previewPane.innerHTML = '';
+      setupComposeForm();
+    }
+
+    function setupComposeForm() {
+      const toField = document.getElementById('toField');
+      const suggestionsDiv = document.getElementById('suggestions');
+      const ccField = document.getElementById('ccField');
+      const ccSuggestions = document.getElementById('ccSuggestions');
+      const bccField = document.getElementById('bccField');
+      const bccSuggestions = document.getElementById('bccSuggestions');
+      let selectedRecipients = [];
+      let selectedCC = [];
+      let selectedBCC = [];
+      let currentQuery = '';
+      function renderRecipientChips() {
+        toField.innerHTML = '';
+        selectedRecipients.forEach((user, idx) => {
+          const chip = document.createElement('span');
+          chip.className = 'email-chip gmail-chip';
+          chip.innerHTML = `<span style="color: #fff; font-weight: 500;">${user.username}</span>`;
+          const removeBtn = document.createElement('span');
+          removeBtn.className = 'remove-chip';
+          removeBtn.textContent = '×';
+          removeBtn.onclick = () => {
+            selectedRecipients.splice(idx, 1);
+            renderRecipientChips();
+          };
+          chip.appendChild(removeBtn);
+          toField.appendChild(chip);
+        });
+        const inputSpan = document.createElement('span');
+        inputSpan.className = 'to-input';
+        inputSpan.contentEditable = true;
+        inputSpan.addEventListener('input', (e) => {
+          toField.dispatchEvent(new Event('input'));
+        });
+        toField.appendChild(inputSpan);
+        inputSpan.focus();
+      }
+      function renderCCChips() {
+        const ccField = document.getElementById('ccField');
+        ccField.innerHTML = '';
+        selectedCC.forEach((user, idx) => {
+          const chip = document.createElement('span');
+          chip.className = 'email-chip gmail-chip';
+          chip.innerHTML = `<span style="color: #fff; font-weight: 500;">${user.username}</span>`;
+          const removeBtn = document.createElement('span');
+          removeBtn.className = 'remove-chip';
+          removeBtn.textContent = '×';
+          removeBtn.onclick = () => {
+            selectedCC.splice(idx, 1);
+            renderCCChips();
+          };
+          chip.appendChild(removeBtn);
+          ccField.appendChild(chip);
+        });
+        const inputSpan = document.createElement('span');
+        inputSpan.className = 'to-input';
+        inputSpan.contentEditable = true;
+        inputSpan.addEventListener('input', (e) => {
+          ccField.dispatchEvent(new Event('input'));
+        });
+        ccField.appendChild(inputSpan);
+        inputSpan.focus();
+      }
+      function renderBCCChips() {
+        const bccField = document.getElementById('bccField');
+        bccField.innerHTML = '';
+        selectedBCC.forEach((user, idx) => {
+          const chip = document.createElement('span');
+          chip.className = 'email-chip gmail-chip';
+          chip.innerHTML = `<span style="color: #fff; font-weight: 500;">${user.username}</span>`;
+          const removeBtn = document.createElement('span');
+          removeBtn.className = 'remove-chip';
+          removeBtn.textContent = '×';
+          removeBtn.onclick = () => {
+            selectedBCC.splice(idx, 1);
+            renderBCCChips();
+          };
+          chip.appendChild(removeBtn);
+          bccField.appendChild(chip);
+        });
+        const inputSpan = document.createElement('span');
+        inputSpan.className = 'to-input';
+        inputSpan.contentEditable = true;
+        inputSpan.addEventListener('input', (e) => {
+          bccField.dispatchEvent(new Event('input'));
+        });
+        bccField.appendChild(inputSpan);
+        inputSpan.focus();
+      }
+      toField.addEventListener('input', async () => {
+        const input = toField.querySelector('.to-input');
+        const text = input ? input.textContent.trim() : '';
+        if (!text) {
+          suggestionsDiv.style.display = 'none';
+          return;
+        }
+        if (text === currentQuery) return;
+        currentQuery = text;
+        const resp = await fetch(`/mail/api/suggestions/?q=${encodeURIComponent(text)}`);
+        const data = await resp.json();
+        suggestionsDiv.innerHTML = '';
+        if (data.results.length) {
+          suggestionsDiv.style.display = 'block';
+          data.results.forEach(user => {
+            const item = document.createElement('div');
+            item.className = 'suggestion-item';
+            item.textContent = user.username;
+            item.addEventListener('click', () => {
+              if (!selectedRecipients.some(r => r.username === user.username)) {
+                selectedRecipients.push(user);
+                renderRecipientChips();
+              }
+              if (input) input.textContent = '';
+              suggestionsDiv.style.display = 'none';
+            });
+            suggestionsDiv.appendChild(item);
+          });
+        } else {
+          suggestionsDiv.style.display = 'none';
+        }
+      });
+      ccField.addEventListener('input', async () => {
+        const input = ccField.querySelector('.to-input');
+        const text = input ? input.textContent.trim() : '';
+        if (!text) {
+          ccSuggestions.style.display = 'none';
+          return;
+        }
+        const resp = await fetch(`/mail/api/suggestions/?q=${encodeURIComponent(text)}`);
+        const data = await resp.json();
+        ccSuggestions.innerHTML = '';
+        if (data.results.length) {
+          ccSuggestions.style.display = 'block';
+          data.results.forEach(user => {
+            const item = document.createElement('div');
+            item.className = 'suggestion-item';
+            item.textContent = user.username;
+            item.addEventListener('click', () => {
+              if (!selectedCC.some(r => r.username === user.username)) {
+                selectedCC.push(user);
+                renderCCChips();
+              }
+              if (input) input.textContent = '';
+              ccSuggestions.style.display = 'none';
+            });
+            ccSuggestions.appendChild(item);
+          });
+        } else {
+          ccSuggestions.style.display = 'none';
+        }
+      });
+      bccField.addEventListener('input', async () => {
+        const input = bccField.querySelector('.to-input');
+        const text = input ? input.textContent.trim() : '';
+        if (!text) {
+          bccSuggestions.style.display = 'none';
+          return;
+        }
+        const resp = await fetch(`/mail/api/suggestions/?q=${encodeURIComponent(text)}`);
+        const data = await resp.json();
+        bccSuggestions.innerHTML = '';
+        if (data.results.length) {
+          bccSuggestions.style.display = 'block';
+          data.results.forEach(user => {
+            const item = document.createElement('div');
+            item.className = 'suggestion-item';
+            item.textContent = user.username;
+            item.addEventListener('click', () => {
+              if (!selectedBCC.some(r => r.username === user.username)) {
+                selectedBCC.push(user);
+                renderBCCChips();
+              }
+              if (input) input.textContent = '';
+              bccSuggestions.style.display = 'none';
+            });
+            bccSuggestions.appendChild(item);
+          });
+        } else {
+          bccSuggestions.style.display = 'none';
+        }
+      });
+      toField.addEventListener('click', () => {
+        const input = toField.querySelector('.to-input');
+        if (input) input.focus();
+      });
+      ccField.addEventListener('click', () => {
+        const input = ccField.querySelector('.to-input');
+        if (input) input.focus();
+      });
+      bccField.addEventListener('click', () => {
+        const input = bccField.querySelector('.to-input');
+        if (input) input.focus();
+      });
+      document.addEventListener('click', (e) => {
+        if (!toField.contains(e.target) && !suggestionsDiv.contains(e.target)) {
+          suggestionsDiv.style.display = 'none';
+        }
+        if (!ccField.contains(e.target) && !ccSuggestions.contains(e.target)) {
+          ccSuggestions.style.display = 'none';
+        }
+        if (!bccField.contains(e.target) && !bccSuggestions.contains(e.target)) {
+          bccSuggestions.style.display = 'none';
+        }
+      });
+      // Save selectedRecipients to window for submit
+      window.getSelectedRecipients = () => selectedRecipients;
+      window.getSelectedCC = () => selectedCC;
+      window.getSelectedBCC = () => selectedBCC;
+      renderRecipientChips();
+      renderCCChips();
+      renderBCCChips();
+      
+      // Auto-save functionality
+      let autoSaveTimeout;
+      let hasUnsavedChanges = false;
+      
+      function triggerAutoSave() {
+        clearTimeout(autoSaveTimeout);
+        hasUnsavedChanges = true;
+        autoSaveTimeout = setTimeout(() => {
+          const subject = document.getElementById('subject').value.trim();
+          const body = document.getElementById('editor').innerHTML.trim();
+          if (selectedRecipients.length > 0 || subject || (body && body !== '<br>' && body !== '<div><br></div>')) {
+            document.getElementById('saveDraftBtn').click();
+            hasUnsavedChanges = false;
+          }
+        }, 30000); // Auto-save after 30 seconds of inactivity
+      }
+      
+      // Add auto-save listeners
+      document.getElementById('subject').addEventListener('input', triggerAutoSave);
+      document.getElementById('editor').addEventListener('input', triggerAutoSave);
+      
+      // Keyboard shortcuts
+      document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.key === 's') {
+          e.preventDefault();
+          document.getElementById('saveDraftBtn').click();
+        } else if (e.ctrlKey && e.shiftKey && e.key === 'Enter') {
+          e.preventDefault();
+          document.getElementById('composeForm').dispatchEvent(new Event('submit'));
+        }
+      });
+      // Toolbar: Insert Link
+      document.getElementById('insertLinkBtn').onclick = function(e) {
+        e.preventDefault();
+        const editor = document.getElementById('editor');
+        const selection = window.getSelection();
+        if (!selection.rangeCount) return;
+        const url = prompt('Enter the link URL:', 'https://');
+        if (url) {
+          const range = selection.getRangeAt(0);
+          const selectedText = range.toString() || url;
+          const a = document.createElement('a');
+          a.href = url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = selectedText;
+          range.deleteContents();
+          range.insertNode(a);
+          range.collapse(false);
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+      };
+      // Attachments preview and drag-drop
+      const attachmentInput = document.getElementById('attachments');
+      const fileListDisplay = document.getElementById('fileList');
+      const dropArea = document.getElementById('dropArea');
+      dropArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropArea.classList.add('dragover');
+      });
+      dropArea.addEventListener('dragleave', () => {
+        dropArea.classList.remove('dragover');
+      });
+      dropArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropArea.classList.remove('dragover');
+        const files = Array.from(e.dataTransfer.files);
+        handleFiles(files);
+        const dt = new DataTransfer();
+        files.forEach(file => dt.items.add(file));
+        attachmentInput.files = dt.files;
+        attachmentInput.dispatchEvent(new Event('change'));
+      });
+      attachmentInput.addEventListener('change', () => {
+        handleFiles(Array.from(attachmentInput.files));
+      });
+
+      function handleFiles(files) {
+        const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+        const ALLOWED_EXTENSIONS = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.txt', '.jpg', '.jpeg', '.png'];
+        const validFiles = [];
+        const invalidFiles = [];
+
+        Array.from(files).forEach(file => {
+            const fileName = file.name || '';
+            // Get the extension, ensuring it handles names with no extension
+            const fileExtension = fileName.lastIndexOf('.') > 0 ? ('.' + fileName.split('.').pop()).toLowerCase() : '';
+            const isAllowedType = ALLOWED_EXTENSIONS.includes(fileExtension);
+            const isAllowedSize = file.size <= MAX_FILE_SIZE;
+
+            if (isAllowedType && isAllowedSize) {
+                validFiles.push(file);
+            } else {
+                let reason = '';
+                if (!isAllowedSize) {
+                    reason = `exceeds the 10MB size limit`;
+                } else {
+                    reason = `has an unsupported file format`;
+                }
+                invalidFiles.push({ name: fileName, reason: reason });
+            }
+        });
+
+        if (invalidFiles.length > 0) {
+            const errorMessages = invalidFiles.map(f => `- ${f.name} (${f.reason})`).join('\n');
+            alert(`The following files could not be attached:\n\n${errorMessages}\n\nAllowed formats: PDF, Word, Excel, PowerPoint, text files, and JPG/PNG images.`);
+        }
+
+        // Update the input to only contain valid files
+        const dataTransfer = new DataTransfer();
+        validFiles.forEach(file => dataTransfer.items.add(file));
+        attachmentInput.files = dataTransfer.files;
+
+        // Display only the valid files in the preview
+        fileListDisplay.innerHTML = '';
+        validFiles.forEach((file, idx) => {
+          const fileItem = document.createElement('div');
+          fileItem.className = 'attachment-item';
+          fileItem.innerHTML = `📄 ${file.name} <span class='remove-attachment' style='color:#0078d4;cursor:pointer;font-weight:bold;margin-left:8px;'>×</span>`;
+          fileItem.querySelector('.remove-attachment').onclick = () => {
+            const dt = new DataTransfer();
+            Array.from(attachmentInput.files).forEach((f, i) => {
+              if (i !== idx) dt.items.add(f);
+            });
+            attachmentInput.files = dt.files;
+            // Trigger the change event again to re-render the list
+            attachmentInput.dispatchEvent(new Event('change'));
+          };
+          fileListDisplay.appendChild(fileItem);
+        });
+      }
+      // function handleFiles(files) {
+      //   fileListDisplay.innerHTML = '';
+      //   if (files.length === 0) {
+      //     fileListDisplay.textContent = 'No files selected.';
+      //     return;
+      //   }
+      //   files.forEach((file, idx) => {
+      //     const fileItem = document.createElement('div');
+      //     fileItem.className = 'attachment-item';
+      //     fileItem.innerHTML = `📄 ${file.name} <span class='remove-attachment' style='color:#0078d4;cursor:pointer;font-weight:bold;margin-left:8px;'>×</span>`;
+      //     fileItem.querySelector('.remove-attachment').onclick = () => {
+      //       const dt = new DataTransfer();
+      //       Array.from(attachmentInput.files).forEach((f, i) => {
+      //         if (i !== idx) dt.items.add(f);
+      //       });
+      //       attachmentInput.files = dt.files;
+      //       attachmentInput.dispatchEvent(new Event('change'));
+      //     };
+      //     fileListDisplay.appendChild(fileItem);
+      //   });
+      // }
+      document.getElementById('composeForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const subject = document.getElementById('subject').value.trim();
+        const body = document.getElementById('editor').innerHTML.trim();
+        const selectedRecipients = window.getSelectedRecipients();
+        const selectedCC = window.getSelectedCC();
+        const selectedBCC = window.getSelectedBCC();
+        if (selectedRecipients.length === 0) {
+          alert('Please add at least one recipient.');
+          return;
+        }
+        if (!subject) {
+          alert('Subject is required.');
+          return;
+        }
+        if (!body || body === '<br>' || body === '<div><br></div>') {
+          alert('Description is required.');
+          return;
+        }
+        const attachments = attachmentInput.files;
+        const formData = new FormData();
+        formData.append('subject', subject);
+        formData.append('body', body);
+        selectedRecipients.forEach(r => formData.append('recipients', r.username));
+        selectedCC.forEach(r => formData.append('cc', r.username));
+        selectedBCC.forEach(r => formData.append('bcc', r.username));
+        Array.from(attachments).forEach(file => formData.append('attachments', file));
+        const resp = await fetch('/mail/api/send/', {
+          method: 'POST',
+          headers: { 'X-CSRFToken': getCSRFToken() },
+          body: formData
+        });
+        const data = await resp.json();
+        if (data.success) {
+          alert('Message sent!');
+          renderEmails('inbox').then(() => {
+            setTimeout(() => {
+              const emailList = document.getElementById('email-list');
+              const sentCard = Array.from(emailList.getElementsByClassName('email-card')).find(card => {
+                const content = card.querySelector('.email-content');
+                return content && content.innerHTML.includes(data.email_id);
+              });
+              if (sentCard) {
+                sentCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                sentCard.style.background = '#e3f2fd';
+                setTimeout(() => { sentCard.style.background = ''; }, 2000);
+              }
+            }, 300);
+          });
+          document.getElementById('previewPane').innerHTML = '';
+        } else {
+          alert('Error: ' + (data.errors ? JSON.stringify(data.errors) : 'Unknown error'));
+        }
+      });
+      document.getElementById('saveDraftBtn').addEventListener('click', async (e) => {
+        e.preventDefault();
+        const subject = document.getElementById('subject').value.trim();
+        const body = document.getElementById('editor').innerHTML.trim();
+        const selectedRecipients = window.getSelectedRecipients();
+        const selectedCC = window.getSelectedCC();
+        const selectedBCC = window.getSelectedBCC();
+        
+        if (selectedRecipients.length === 0 && !subject && (!body || body === '<br>' || body === '<div><br></div>')) {
+          alert('Please add at least a recipient, subject, or message content to save as draft.');
+          return;
+        }
+        
+        // Show saving indicator
+        const saveDraftBtn = document.getElementById('saveDraftBtn');
+        const originalText = saveDraftBtn.textContent;
+        saveDraftBtn.textContent = 'Saving...';
+        saveDraftBtn.disabled = true;
+        
+        const attachments = attachmentInput.files;
+        const formData = new FormData();
+        if (subject) formData.append('subject', subject);
+        if (body && body !== '<br>' && body !== '<div><br></div>') formData.append('body', body);
+        selectedRecipients.forEach(r => formData.append('recipients', r.username));
+        selectedCC.forEach(r => formData.append('cc', r.username));
+        selectedBCC.forEach(r => formData.append('bcc', r.username));
+        Array.from(attachments).forEach(file => formData.append('attachments', file));
+        
+        try {
+          const resp = await fetch('/mail/api/save_draft/', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCSRFToken() },
+            body: formData
+          });
+          const data = await resp.json();
+          if (data.success) {
+            showSuccessMessage('Draft saved successfully!');
+            document.getElementById('previewPane').innerHTML = '';
+            // Update drafts folder if it's currently active
+            const activeFolder = document.querySelector('#sidebar-nav .active')?.dataset.folder;
+            if (activeFolder === 'drafts') {
+              renderEmails('drafts');
+            }
+          } else {
+            alert('Error saving draft: ' + (data.errors ? JSON.stringify(data.errors) : 'Unknown error'));
+          }
+        } catch (error) {
+          console.error('Error saving draft:', error);
+          alert('Failed to save draft. Please try again.');
+        } finally {
+          // Restore button state
+          saveDraftBtn.textContent = originalText;
+          saveDraftBtn.disabled = false;
+        }
+      });
+      document.getElementById('discardBtn').addEventListener('click', () => {
+        if (confirm('Discard this draft?')) {
+          document.getElementById('previewPane').innerHTML = '';
+        }
+      });
+      // Toolbar event listeners
+      document.getElementById('fontSelector').addEventListener('change', function() {
+        execCmd('fontName', this.value, 'editor');
+      });
+      document.getElementById('fontSizeSelector').addEventListener('change', function() {
+        execCmd('fontSizePx', this.value, 'editor');
+      });
+      document.querySelectorAll('.tool_button').forEach(btn => {
+        if (btn.id !== 'insertLinkBtn') {
+          btn.addEventListener('click', function(e) {
+            e.preventDefault();
+        });
+      }
+    });
+      document.getElementById('showCcBtn').onclick = function() {
+        document.getElementById('ccContainer').style.display = 'block';
+        this.style.display = 'none';
+      };
+      document.getElementById('showBccBtn').onclick = function() {
+        document.getElementById('bccContainer').style.display = 'block';
+        this.style.display = 'none';
+      };
+      if (window._replyAllCC && window._replyAllCC.length) {
+        selectedCC = window._replyAllCC.map(username => ({ username }));
+        renderCCChips();
+        window._replyAllCC = [];
+      }
+    }
+
+    // Enhance chip style for Gmail look
+    const style = document.createElement('style');
+    style.innerHTML = `
+      .gmail-chip {
+        background: #1976d2 !important;
+        border: none !important;
+        color: #fff !important;
+        box-shadow: 0 1px 4px rgba(25, 118, 210, 0.08);
+        font-weight: 500;
+        padding: 4px 12px !important;
+        border-radius: 18px !important;
+        margin: 2px 4px 2px 0 !important;
+        font-size: 14px;
+        transition: background 0.2s;
+      }
+      .gmail-chip .remove-chip {
+        color: #fff !important;
+        margin-left: 6px;
+        font-size: 16px;
+        cursor: pointer;
+        opacity: 0.7;
+        transition: opacity 0.2s;
+      }
+      .gmail-chip .remove-chip:hover {
+        opacity: 1;
+      }
+      .attachment-item {
+        display: flex;
+        align-items: center;
+        background: #f5f7fa;
+        border-radius: 6px;
+        padding: 4px 8px;
+        margin-bottom: 4px;
+        font-size: 14px;
+      }
+      
+      /* Gmail-like reply box enhancements */
+      .reply-box {
+        transition: all 0.3s ease;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      }
+      
+      .toolbar-btn:hover {
+        background: #f1f3f4 !important;
+        border-color: #1976d2 !important;
+      }
+      
+      #replyEditor:focus {
+        border-color: #1976d2 !important;
+        box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.2) !important;
+      }
+      
+      #replyEditor:empty:before {
+        content: attr(placeholder);
+        color: #9aa0a6;
+        pointer-events: none;
+      }
+      
+      /* Email list improvements */
+      .email-card:hover {
+        background: #f8f9fa;
+        transition: background 0.2s;
+      }
+      
+      .email-item {
+        transition: all 0.2s;
+      }
+      
+      .email-item:hover {
+        background: #f8f9fa;
+        border-left: 3px solid #1976d2;
+        padding-left: 13px;
+      }
+      
+      /* Preview pane enhancements */
+      .preview-card {
+        transition: all 0.3s ease;
+      }
+      
+      .sender-avatar {
+        box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+      }
+      
+      /* Action buttons */
+      .reply-btn:hover,
+      .forward-btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      }
+      
+      /* Success message styling */
+      .success-message {
+        animation: slideIn 0.3s ease-out;
+      }
+      
+      @keyframes slideIn {
+        from {
+          transform: translateX(100%);
+          opacity: 0;
+        }
+        to {
+          transform: translateX(0);
+          opacity: 1;
+        }
+      }
+      
+      /* Threaded replies improvements */
+      .reply-header {
+        transition: all 0.2s;
+      }
+      
+      .reply-element:hover .reply-header {
+        background: #f8f9fa;
+      }
+      
+      /* Scrollbar styling for WebKit browsers */
+      #replyEditor::-webkit-scrollbar {
+        width: 6px;
+      }
+      
+      #replyEditor::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 3px;
+      }
+      
+      #replyEditor::-webkit-scrollbar-thumb {
+        background: #c1c1c1;
+        border-radius: 3px;
+      }
+      
+      #replyEditor::-webkit-scrollbar-thumb:hover {
+        background: #a8a8a8;
+      }
+      
+      /* New email styling */
+      .email-card.unread { font-weight: bold; background: #e3f2fd; }
+      .email-card.read { color: #888; background: #fff; }
+    `;
+    document.head.appendChild(style);
+
+    // Load Inbox by default
+    renderEmails('inbox');
+
+    // Select all emails
+    document.getElementById('selectAllEmails').addEventListener('change', function () {
+      const checkboxes = document.querySelectorAll('.email-checkbox');
+      checkboxes.forEach(cb => cb.checked = this.checked);
+    });
+
+    // Delete selected emails
+    function deleteSelected() {
+      const currentFolder = document.querySelector('#sidebar-nav .active').dataset.folder;
+      const checkboxes = document.querySelectorAll('.email-checkbox');
+      const indicesToDelete = [];
+      checkboxes.forEach(cb => {
+        if (cb.checked) {
+          const emailId = cb.closest('.email-item').getAttribute('data-id') || cb.getAttribute('data-id');
+          if (emailId) indicesToDelete.push(emailId);
+        }
+      });
+      if (indicesToDelete.length === 0) {
+        alert("No emails selected.");
+        return;
+      }
+      // If in trash, permanently delete
+      if (currentFolder === 'deleted' || currentFolder === 'trash') {
+        fetch('/mail/api/permanent_delete_emails/', {
+          method: 'POST',
+          headers: { 'X-CSRFToken': getCSRFToken(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email_ids: indicesToDelete })
+        }).then(resp => resp.json()).then(data => {
+          if (data.success) {
+            renderEmails(currentFolder);
+            document.getElementById('selectAllEmails').checked = false;
+          } else {
+            alert('Failed to permanently delete emails.');
+          }
+        });
+      } else {
+        fetch('/mail/api/delete_emails/', {
+          method: 'POST',
+          headers: { 'X-CSRFToken': getCSRFToken(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email_ids: indicesToDelete })
+        }).then(resp => resp.json()).then(data => {
+          if (data.success) {
+            renderEmails(currentFolder);
+            document.getElementById('selectAllEmails').checked = false;
+          } else {
+            alert('Failed to delete emails.');
+          }
+        });
+      }
+    }
+
+    // Date filtering
+    document.getElementById('startDate').addEventListener('change', filterEmailsByDate);
+    document.getElementById('endDate').addEventListener('change', filterEmailsByDate);
+
+    function filterEmailsByDate() {
+      const folder = document.querySelector('#sidebar-nav .active')?.dataset.folder;
+      if (!folder) return;
+      
+      // Show loading indicator
+      const emailList = document.getElementById('email-list');
+      emailList.innerHTML = '<p>Loading...</p>';
+      
+      // Re-render emails with date filters
+      renderEmails(folder);
+    }
+
+    // --- Toolbar command helpers ---
+    function execCmd(command, value = null, editorId = 'editor') {
+      const editor = document.getElementById(editorId);
+      if (!editor) return;
+      editor.focus();
+      if (command === 'createLink') {
+        const url = prompt('Enter the link URL:', 'https://');
+        if (url) {
+          document.execCommand('createLink', false, url);
+          // Set target=_blank for all links
+          Array.from(editor.getElementsByTagName('a')).forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+        }
+      } else if (command === 'fontName') {
+        document.execCommand('fontName', false, value);
+      } else if (command === 'fontSizePx') {
+        // fontSize only supports 1-7, so use span workaround
+        const selection = window.getSelection();
+        if (selection.rangeCount > 0) {
+          const range = selection.getRangeAt(0);
+          const selectedText = range.toString();
+          if (selectedText) {
+            const span = document.createElement('span');
+            span.style.fontSize = value;
+            span.textContent = selectedText;
+            range.deleteContents();
+            range.insertNode(span);
+            range.selectNodeContents(span);
+            range.collapse(false);
+            selection.removeAllRanges();
+            selection.addRange(range);
+          }
+        }
+      } else {
+        document.execCommand(command, false, value);
+      }
+    }
+
+    // --- Add search functionality ---
+    document.getElementById('searchInput').addEventListener('input', async function() {
+      const query = this.value.trim();
+      if (!query) {
+        const folder = document.querySelector('#sidebar-nav .active').dataset.folder;
+        renderEmails(folder);
+        return;
+      }
+      const resp = await fetch(`/mail/api/search/?q=${encodeURIComponent(query)}`);
+      const data = await resp.json();
+      const emailList = document.getElementById('email-list');
+      emailList.innerHTML = '';
+      if (!data.results.length) {
+        emailList.innerHTML = '<p style="padding: 15px;">No results found.</p>';
+        return;
+      }
+      data.results.forEach((item, index) => {
+        const div = document.createElement('div');
+        div.className = 'email-card';
+        div.innerHTML = `
+          <div class="email-item" data-index="${index}">
+            <div class="email-content">
+              <strong>${item.sender}</strong>
+              <p>${item.subject}</p>
+              <span class="label" style="background:#eee;color:#333;padding:2px 8px;border-radius:8px;font-size:12px;margin-left:8px;">${item.folder}</span>
+            </div>
+          </div>
+        `;
+        emailList.appendChild(div);
+        div.querySelector('.email-content').addEventListener('click', () => {
+          renderPreview(item, item.folder);
+        });
+      });
+    });
+
+    // --- Draft editing functionality ---
+    function editDraft(email) {
+      // Open compose UI
+      showComposeUI();
+      setTimeout(() => {
+        // Recipients
+        if (email.recipients && Array.isArray(email.recipients)) {
+          const toField = document.getElementById('toField');
+          if (toField && window.getSelectedRecipients) {
+            const selectedRecipients = [];
+            email.recipients.forEach(username => {
+              selectedRecipients.push({ username });
+            });
+            window.getSelectedRecipients = () => selectedRecipients;
+            if (typeof toField.renderRecipientChips === 'function') {
+              toField.renderRecipientChips();
+            } else {
+              setupComposeForm();
+            }
+          }
+        }
+        // CC
+        if (email.cc && Array.isArray(email.cc)) {
+          const ccField = document.getElementById('ccField');
+          if (ccField && window.getSelectedCC) {
+            const selectedCC = [];
+            email.cc.forEach(username => {
+              selectedCC.push({ username });
+            });
+            window.getSelectedCC = () => selectedCC;
+            if (typeof ccField.renderCCChips === 'function') {
+              ccField.renderCCChips();
+            } else {
+              setupComposeForm();
+            }
+          }
+        }
+        // BCC
+        if (email.bcc && Array.isArray(email.bcc)) {
+          const bccField = document.getElementById('bccField');
+          if (bccField && window.getSelectedBCC) {
+            const selectedBCC = [];
+            email.bcc.forEach(username => {
+              selectedBCC.push({ username });
+            });
+            window.getSelectedBCC = () => selectedBCC;
+            if (typeof bccField.renderBCCChips === 'function') {
+              bccField.renderBCCChips();
+            } else {
+              setupComposeForm();
+            }
+          }
+        }
+        // Subject
+        if (email.subject) {
+          const subjectInput = document.getElementById('subject');
+          if (subjectInput) subjectInput.value = email.subject;
+        }
+        // Body
+        if (email.body) {
+          const editor = document.getElementById('editor');
+          if (editor) editor.innerHTML = email.body;
+        }
+        // Sender (from)
+        const senderDisplay = document.getElementById('senderDisplay');
+        if (senderDisplay) senderDisplay.textContent = LOGGED_IN_USERNAME;
+        // Attachments (show as info, but not re-uploaded)
+        if (email.attachments && Array.isArray(email.attachments) && email.attachments.length > 0) {
+          const fileListDisplay = document.getElementById('fileList');
+          if (fileListDisplay) {
+            fileListDisplay.innerHTML = '';
+            email.attachments.forEach(att => {
+              const fileItem = document.createElement('div');
+              fileItem.className = 'attachment-item';
+              fileItem.innerHTML = `📄 <a href="${att.url || att}" target="_blank">${att.name || att}</a>`;
+              fileListDisplay.appendChild(fileItem);
+            });
+          }
+        }
+      }, 100);
+    }
+
+    // --- Make preview pane full width ---
+    document.getElementById('previewPane').style.maxWidth = '100%';
+    document.getElementById('previewPane').style.margin = '0';
+
+    function showForwardBox(emailId) {
+      // For now, just show a placeholder - can be expanded later
+      alert('Forward functionality will be implemented in a future update.');
+    }
+    
+    // Add execCmd function if not already present
+    function execCmd(command, value, editorId) {
+      const editor = document.getElementById(editorId);
+      if (editor) {
+        editor.focus();
+        document.execCommand(command, false, value);
+      }
+    }
+    
+    // Add emoji picker placeholder
+    function showEmojiPicker(event, editorId) {
+      // Basic emoji picker - can be enhanced
+      const emojis = ['😊', '😀', '😂', '🤔', '👍', '👎', '❤️', '🎉', '🔥', '💪'];
+      const picker = document.createElement('div');
+      picker.style.cssText = `
+        position: absolute;
+        background: white;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        z-index: 1000;
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+        max-width: 200px;
+      `;
+      
+      emojis.forEach(emoji => {
+        const emojiBtn = document.createElement('button');
+        emojiBtn.textContent = emoji;
+        emojiBtn.style.cssText = `
+          border: none;
+          background: none;
+          cursor: pointer;
+          padding: 4px;
+          border-radius: 4px;
+          font-size: 1.2rem;
+        `;
+        emojiBtn.addEventListener('click', () => {
+          const editor = document.getElementById(editorId);
+          if (editor) {
+            editor.focus();
+            document.execCommand('insertText', false, emoji);
+          }
+          picker.remove();
+        });
+        emojiBtn.addEventListener('mouseenter', () => {
+          emojiBtn.style.background = '#f0f0f0';
+        });
+        emojiBtn.addEventListener('mouseleave', () => {
+          emojiBtn.style.background = 'none';
+        });
+        picker.appendChild(emojiBtn);
+      });
+      
+      const rect = event.target.getBoundingClientRect();
+      picker.style.left = rect.left + 'px';
+      picker.style.top = (rect.bottom + 5) + 'px';
+      
+      document.body.appendChild(picker);
+      
+      // Close picker when clicking outside
+      setTimeout(() => {
+        document.addEventListener('click', function closeEmojiPicker(e) {
+          if (!picker.contains(e.target) && e.target !== event.target) {
+            picker.remove();
+            document.removeEventListener('click', closeEmojiPicker);
+          }
+        });
+      }, 100);
+    }
+
+    async function markEmailRead(emailId) {
+      await fetch('/mail/api/mark_read/', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCSRFToken(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email_id: emailId })
+      });
+      // Update UI immediately
+      const card = document.querySelector(`.email-item[data-id="${emailId}"]`)?.closest('.email-card');
+      if (card) {
+        card.classList.remove('unread');
+        card.classList.add('read');
+      }
+    }
+
+    let lastEmailIds = new Set();
+    async function pollNewEmails() {
+      const resp = await fetch('/mail/api/inbox/');
+      const data = await resp.json();
+      const newIds = new Set(data.emails.filter(e => !e.is_read).map(e => e.id));
+      if (lastEmailIds.size && newIds.size > lastEmailIds.size) {
+        showSuccessMessage('New mail arrived!');
+      }
+      lastEmailIds = newIds;
+    }
+    setInterval(pollNewEmails, 30000);
+
+    // Theme toggle logic
+    function setTheme(theme) {
+      document.body.classList.remove('dark-mode', 'blue-mode', 'light-mode');
+      if (theme === 'dark') document.body.classList.add('dark-mode');
+      else if (theme === 'blue') document.body.classList.add('blue-mode');
+      else document.body.classList.add('light-mode');
+      localStorage.setItem('mailTheme', theme);
+    }
+    document.getElementById('themeLight').onclick = function() { setTheme('light'); };
+    document.getElementById('themeDark').onclick = function() { setTheme('dark'); };
+    document.getElementById('themeBlue').onclick = function() { setTheme('blue'); };
+    setTheme(localStorage.getItem('mailTheme') || 'light');
+  </script>
+</body>
+
+</html>
